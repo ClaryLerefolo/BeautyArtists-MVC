@@ -1240,5 +1240,115 @@ namespace BeautyArtists.Controllers
                 Console.WriteLine($"❌ SendResolutionEmails error: {ex.Message}");
             }
         }
+        // ═══════════════════════════════════════════════════════════
+        // MANUAL EMAIL SENDER — admin composes and sends to any user
+        // ═══════════════════════════════════════════════════════════
+        [HttpGet]
+        public async Task<IActionResult> ComposeEmail(string recipientId = null)
+        {
+            var users = await _userManager.Users.ToListAsync();
+            var userList = new List<EmailRecipientViewModel>();
+
+            foreach (var user in users)
+            {
+                var role = (await _userManager.GetRolesAsync(user)).FirstOrDefault() ?? "None";
+                userList.Add(new EmailRecipientViewModel
+                {
+                    Id = user.Id,
+                    FullName = $"{user.FirstName} {user.LastName}".Trim(),
+                    Email = user.Email,
+                    Role = role
+                });
+            }
+
+            var model = new ComposeEmailViewModel
+            {
+                Recipients = userList
+                    .OrderBy(u => u.Role == "Admin" ? 0 : u.Role == "Artist" ? 1 : u.Role == "Client" ? 2 : 3)
+                    .ThenBy(u => u.FullName)
+                    .ToList(),
+                SelectedRecipientId = recipientId
+            };
+
+            return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ComposeEmail(ComposeEmailViewModel model)
+        {
+            // Rebuild the recipient list so the dropdown is populated if we return the view
+            var users = await _userManager.Users.ToListAsync();
+            var userList = new List<EmailRecipientViewModel>();
+
+            foreach (var user in users)
+            {
+                var role = (await _userManager.GetRolesAsync(user)).FirstOrDefault() ?? "None";
+                userList.Add(new EmailRecipientViewModel
+                {
+                    Id = user.Id,
+                    FullName = $"{user.FirstName} {user.LastName}".Trim(),
+                    Email = user.Email,
+                    Role = role
+                });
+            }
+
+            model.Recipients = userList
+                .OrderBy(u => u.Role == "Admin" ? 0 : u.Role == "Artist" ? 1 : u.Role == "Client" ? 2 : 3)
+                .ThenBy(u => u.FullName)
+                .ToList();
+
+            // ─── Validation ───
+            if (string.IsNullOrEmpty(model.SelectedRecipientId))
+                ModelState.AddModelError("SelectedRecipientId", "Please select a recipient.");
+
+            if (string.IsNullOrWhiteSpace(model.Subject))
+                ModelState.AddModelError("Subject", "Subject is required.");
+
+            if (string.IsNullOrWhiteSpace(model.Body))
+                ModelState.AddModelError("Body", "Body is required.");
+
+            if (!ModelState.IsValid)
+                return View(model);
+
+            var recipient = await _userManager.FindByIdAsync(model.SelectedRecipientId);
+            if (recipient == null)
+            {
+                ModelState.AddModelError("", "Recipient not found.");
+                return View(model);
+            }
+
+            try
+            {
+                // Wrap the admin's body in the RubiOr-branded shell
+                string htmlBody = $@"
+<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px 24px; background: #0a0a0a; color: #eaeaea; border-radius: 10px;'>
+    <p style='font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #C9A84C; margin: 0 0 8px;'>
+        RubiOr
+    </p>
+    <h1 style='font-size: 20px; font-weight: 600; color: #C9A84C; margin: 0 0 20px;'>
+        {System.Net.WebUtility.HtmlEncode(model.Subject)}
+    </h1>
+    <div style='font-size: 14px; line-height: 1.6; color: #eaeaea;'>
+        {System.Net.WebUtility.HtmlEncode(model.Body).Replace("\n", "<br/>")}
+    </div>
+    <hr style='border: none; border-top: 1px solid #1e1e1e; margin: 24px 0 16px;' />
+    <p style='font-size: 11px; color: #6a6a6a; text-align: center; margin: 0;'>
+        This message was sent by the RubiOr team.
+    </p>
+</div>";
+
+                await _emailSender.SendEmailAsync(recipient.Email, model.Subject, htmlBody);
+
+                TempData["Success"] = $"Email sent to {recipient.Email}.";
+                return RedirectToAction(nameof(ComposeEmail));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ ComposeEmail failed for {recipient.Email}: {ex.Message}");
+                TempData["Error"] = "Failed to send email. Check the logs.";
+                return View(model);
+            }
+        }
     }
 }

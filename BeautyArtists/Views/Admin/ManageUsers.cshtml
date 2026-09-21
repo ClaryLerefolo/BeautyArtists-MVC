@@ -316,6 +316,7 @@
         .mu-btn-delete,
         .mu-btn-activate,
         .mu-btn-resend,
+        .mu-btn-compose,
         .mu-btn-disabled {
             display: inline-flex;
             align-items: center;
@@ -339,6 +340,18 @@
                 background: rgba(255,215,0,0.18);
                 color: #FFD700;
                 border-color: rgba(255,215,0,0.4);
+            }
+
+        .mu-btn-compose {
+            background: rgba(201,168,76,0.12);
+            color: #C9A84C;
+            border: 1px solid rgba(201,168,76,0.28);
+        }
+
+            .mu-btn-compose:hover {
+                background: rgba(201,168,76,0.25);
+                color: #FFD700;
+                border-color: rgba(201,168,76,0.5);
             }
 
         .mu-btn-delete {
@@ -477,9 +490,9 @@
         }
 
         /* ══════════════════════════════════════════════
-               MOBILE RESPONSIVE  (<= 768px)
-               Table turns into stacked cards
-               ══════════════════════════════════════════════ */
+                       MOBILE RESPONSIVE  (<= 768px)
+                       Table turns into stacked cards
+                       ══════════════════════════════════════════════ */
         @@media (max-width: 768px) {
             .mu-heading {
                 font-size: 1.25rem;
@@ -619,6 +632,7 @@
             .mu-btn-delete,
             .mu-btn-activate,
             .mu-btn-resend,
+            .mu-btn-compose,
             .mu-btn-disabled {
                 width: 100%;
                 justify-content: center;
@@ -771,6 +785,10 @@
                             <div class="mu-actions-wrap">
                                 <a class="mu-btn-details" asp-action="UserDetails" asp-route-id="@user.Id">
                                     <i class="bi bi-eye-fill"></i> Details
+                                </a>
+
+                                <a class="mu-btn-compose" asp-action="ComposeEmail" asp-route-recipientId="@user.Id">
+                                    <i class="bi bi-envelope-paper-fill"></i> Email
                                 </a>
 
                                 @if (!user.IsEmailConfirmed)
