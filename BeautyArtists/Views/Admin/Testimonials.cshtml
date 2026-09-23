@@ -1,0 +1,337 @@
+﻿@model List<BeautyArtists.Models.Testimonial>
+@{
+    ViewData["Title"] = "Artist Testimonials";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+}
+
+@section Styles {
+    <style>
+        .ts-eyebrow {
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: rgba(255,215,0,0.35);
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .ts-heading {
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: #FFD700;
+            margin: 0 0 20px;
+        }
+
+        .ts-info {
+            background: rgba(255,215,0,0.04);
+            border: 1px solid rgba(255,215,0,0.12);
+            padding: 12px 18px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            color: rgba(255,255,255,0.55);
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+            .ts-info i {
+                color: #FFD700;
+                font-size: 1.1rem;
+            }
+
+        .ts-success {
+            background: rgba(0,200,83,0.08);
+            border: 1px solid rgba(0,200,83,0.25);
+            color: #00c853;
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 18px;
+        }
+
+        .ts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 16px;
+        }
+
+        .ts-card {
+            background: #0b0b0b;
+            border: 1px solid rgba(255,215,0,0.12);
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .ts-card-body {
+            padding: 20px;
+            flex: 1;
+        }
+
+        .ts-card-top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .ts-avatar {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid rgba(255,215,0,0.3);
+            flex-shrink: 0;
+        }
+
+        .ts-avatar-fallback {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #b30000, #FFD700);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 1.2rem;
+            color: #000;
+            flex-shrink: 0;
+        }
+
+        .ts-name {
+            color: #FFD700;
+            font-weight: 800;
+            font-size: 0.95rem;
+            margin: 0;
+            line-height: 1.2;
+        }
+
+        .ts-email {
+            color: rgba(255,255,255,0.35);
+            font-size: 0.72rem;
+            margin: 2px 0 0;
+            word-break: break-all;
+        }
+
+        .ts-quote {
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: rgba(255,255,255,0.7);
+            font-style: italic;
+            border-left: 2px solid rgba(255,215,0,0.3);
+            padding-left: 12px;
+            margin: 0;
+            word-break: break-word;
+        }
+
+        .ts-meta {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .ts-badge {
+            display: inline-block;
+            font-size: 0.6rem;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 20px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .ts-badge-featured {
+            background: rgba(0,200,83,0.15);
+            color: #00c853;
+            border: 1px solid rgba(0,200,83,0.3);
+        }
+
+        .ts-badge-hidden {
+            background: rgba(255,255,255,0.05);
+            color: rgba(255,255,255,0.4);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .ts-badge-date {
+            background: rgba(255,255,255,0.03);
+            color: rgba(255,255,255,0.3);
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+
+        .ts-actions {
+            display: flex;
+            gap: 8px;
+            padding: 12px 20px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            background: rgba(255,255,255,0.01);
+        }
+
+        .ts-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 14px;
+            border-radius: 7px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            border: 1px solid;
+            transition: all 0.2s;
+            text-decoration: none;
+        }
+
+        .ts-btn-hide {
+            background: rgba(255,165,0,0.12);
+            color: #ffa500;
+            border-color: rgba(255,165,0,0.28);
+        }
+
+            .ts-btn-hide:hover {
+                background: rgba(255,165,0,0.25);
+            }
+
+        .ts-btn-show {
+            background: rgba(0,200,83,0.12);
+            color: #00c853;
+            border-color: rgba(0,200,83,0.28);
+        }
+
+            .ts-btn-show:hover {
+                background: rgba(0,200,83,0.25);
+            }
+
+        .ts-btn-delete {
+            background: rgba(179,0,0,0.12);
+            color: #ff6666;
+            border-color: rgba(179,0,0,0.25);
+        }
+
+            .ts-btn-delete:hover {
+                background: rgba(179,0,0,0.25);
+                color: #ff8888;
+            }
+
+        .ts-empty {
+            text-align: center;
+            padding: 70px 20px;
+            background: #0b0b0b;
+            border-radius: 14px;
+            border: 1px solid rgba(255,215,0,0.1);
+            color: rgba(255,255,255,0.3);
+        }
+
+            .ts-empty i {
+                font-size: 2.5rem;
+                display: block;
+                margin-bottom: 14px;
+                color: rgba(255,215,0,0.15);
+            }
+
+            .ts-empty h4 {
+                color: rgba(255,255,255,0.5);
+                font-size: 1rem;
+                margin: 0 0 6px;
+            }
+
+            .ts-empty p {
+                font-size: 0.82rem;
+                margin: 0;
+            }
+    </style>
+}
+
+<span class="ts-eyebrow">Administration</span>
+<h1 class="ts-heading">Artist Testimonials</h1>
+
+@if (TempData["Success"] != null)
+{
+    <div class="ts-success">✓ @TempData["Success"]</div>
+}
+
+<div class="ts-info">
+    <i class="bi bi-info-circle-fill"></i>
+    <span>Artists write these themselves from their dashboard. You can hide them from the homepage or delete them if inappropriate.</span>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="ts-empty">
+        <i class="bi bi-chat-quote"></i>
+        <h4>No testimonials yet</h4>
+        <p>Once artists start writing theirs, they'll appear here for moderation.</p>
+    </div>
+}
+else
+{
+    <div class="ts-grid">
+        @foreach (var t in Model)
+        {
+            var initial = string.IsNullOrEmpty(t.CustomerName)
+            ? "?"
+            : t.CustomerName.Substring(0, 1).ToUpper();
+
+            <div class="ts-card">
+                <div class="ts-card-body">
+                    <div class="ts-card-top">
+                        @if (!string.IsNullOrEmpty(t.PhotoUrl))
+                        {
+                            <img src="@t.PhotoUrl" class="ts-avatar" />
+                        }
+                        else
+                        {
+                            <div class="ts-avatar-fallback">@initial</div>
+                        }
+                        <div style="min-width: 0; flex: 1;">
+                            <p class="ts-name">@t.CustomerName</p>
+                            <p class="ts-email">@(t.Artist?.Email ?? "Unknown artist")</p>
+                        </div>
+                    </div>
+
+                    <p class="ts-quote">"@t.Message"</p>
+
+                    <div class="ts-meta">
+                        <span class="ts-badge @(t.IsFeatured ? "ts-badge-featured" : "ts-badge-hidden")">
+                            @(t.IsFeatured ? "Visible" : "Hidden")
+                        </span>
+                        <span class="ts-badge ts-badge-date">
+                            @t.CreatedAt.ToString("dd MMM yyyy")
+                        </span>
+                    </div>
+                </div>
+
+                <div class="ts-actions">
+                    <form asp-action="ToggleTestimonial" asp-route-id="@t.Id" method="post" style="margin:0;">
+                        @Html.AntiForgeryToken()
+                        @if (t.IsFeatured)
+                        {
+                            <button type="submit" class="ts-btn ts-btn-hide">
+                                <i class="bi bi-eye-slash-fill"></i> Hide
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="submit" class="ts-btn ts-btn-show">
+                                <i class="bi bi-eye-fill"></i> Show
+                            </button>
+                        }
+                    </form>
+
+                    <form asp-action="DeleteTestimonial" asp-route-id="@t.Id" method="post" style="margin:0;">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="ts-btn ts-btn-delete"
+                                onclick="return confirm('Delete testimonial from @t.CustomerName? This cannot be undone.');">
+                            <i class="bi bi-trash3-fill"></i> Delete
+                        </button>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+}

@@ -46,6 +46,10 @@ namespace BeautyArtists.Data
                 .Property(b => b.TotalAmount)
                 .HasPrecision(18, 2); // 18 digits total, 2 after the decimal
 
+            modelBuilder.Entity<Booking>()
+    .Property(b => b.AdminResolutionAmount)
+    .HasPrecision(18, 2);
+
 
             // Prevent multiple cascade delete path
             modelBuilder.Entity<Portfolio>()

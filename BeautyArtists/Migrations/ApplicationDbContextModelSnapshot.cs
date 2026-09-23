@@ -17,7 +17,7 @@ namespace BeautyInRedAndGold.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.11")
+                .HasAnnotation("ProductVersion", "8.0.23")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -336,6 +336,7 @@ namespace BeautyInRedAndGold.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("AdminResolutionAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("AdminReviewedAt")
@@ -1000,6 +1001,9 @@ namespace BeautyInRedAndGold.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ArtistId")
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -1007,15 +1011,19 @@ namespace BeautyInRedAndGold.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("IsFeatured")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Message")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("PhotoUrl")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ArtistId");
 
                     b.ToTable("Testimonials");
                 });
@@ -1428,6 +1436,15 @@ namespace BeautyInRedAndGold.Migrations
                         .IsRequired();
 
                     b.Navigation("UserService");
+                });
+
+            modelBuilder.Entity("BeautyArtists.Models.Testimonial", b =>
+                {
+                    b.HasOne("BeautyArtists.Models.ApplicationUser", "Artist")
+                        .WithMany()
+                        .HasForeignKey("ArtistId");
+
+                    b.Navigation("Artist");
                 });
 
             modelBuilder.Entity("BeautyArtists.Models.UserService", b =>

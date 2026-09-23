@@ -1350,5 +1350,60 @@ namespace BeautyArtists.Controllers
                 return View(model);
             }
         }
+
+        // ═══════════════════════════════════════════════════════════
+        // TESTIMONIALS — admin moderation only
+        // ═══════════════════════════════════════════════════════════
+        public async Task<IActionResult> Testimonials()
+        {
+            var list = await _context.Testimonials
+                .Include(t => t.Artist)
+                .OrderByDescending(t => t.IsFeatured)
+                .ThenByDescending(t => t.CreatedAt)
+                .ToListAsync();
+
+            return View(list);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleTestimonial(int id)
+        {
+            var t = await _context.Testimonials.FindAsync(id);
+            if (t == null) return NotFound();
+
+            t.IsFeatured = !t.IsFeatured;
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = t.IsFeatured
+                ? "Testimonial is now visible on the homepage."
+                : "Testimonial is now hidden from the homepage.";
+
+            return RedirectToAction(nameof(Testimonials));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteTestimonial(int id)
+        {
+            var t = await _context.Testimonials.FindAsync(id);
+            if (t == null)
+            {
+                TempData["Error"] = "Not found.";
+                return RedirectToAction(nameof(Testimonials));
+            }
+
+            if (!string.IsNullOrEmpty(t.PhotoUrl))
+            {
+                var filePath = Path.Combine(_hostEnvironment.WebRootPath, t.PhotoUrl.TrimStart('/'));
+                if (System.IO.File.Exists(filePath)) System.IO.File.Delete(filePath);
+            }
+
+            _context.Testimonials.Remove(t);
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = "Testimonial deleted.";
+            return RedirectToAction(nameof(Testimonials));
+        }
     }
 }

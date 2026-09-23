@@ -142,6 +142,29 @@
                 <h5 style="color:#FFD700">@Model.ArtistName</h5>
                 <p style="color:#aaa">@Model.ArtistLocation</p>
             </div>
+
+            @* ─── ARTIST'S TESTIMONIAL (written by them) ─── *@
+            var testimonial = ViewBag.ArtistTestimonial as BeautyArtists.Models.Testimonial;
+            if (testimonial != null && !string.IsNullOrWhiteSpace(testimonial.Message))
+            {
+                <div class="row justify-content-center mb-5">
+                    <div class="col-lg-8">
+                        <div class="p-4 text-center"
+                             style="background: linear-gradient(135deg, #0a0a0a, #150500);
+                                    border: 1px solid rgba(255,215,0,0.15);
+                                    border-radius: 16px;
+                                    position: relative;">
+                            <div style="font-size:2.5rem;color:rgba(255,215,0,0.15);line-height:1;margin-bottom:6px;">&ldquo;</div>
+                            <p style="font-size:0.95rem;line-height:1.7;color:rgba(255,255,255,0.8);font-style:italic;margin:0 0 16px;">
+                                @testimonial.Message
+                            </p>
+                            <p style="color:#FFD700;font-weight:800;font-size:0.9rem;margin:0;">
+                                — @testimonial.CustomerName
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            }
         }
 
         @if (isAllServices)

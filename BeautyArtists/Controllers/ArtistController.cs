@@ -136,6 +136,18 @@ namespace BeautyArtists.Controllers
                 chartLabels.Add(monthDate.ToString("MMM"));
             }
 
+            // ─── TESTIMONIALS ABOUT THIS ARTIST ───
+            var artistTestimonials = await _context.Testimonials
+                .Where(t => t.ArtistId == artistId)
+                .OrderByDescending(t => t.CreatedAt)
+                .Take(3)
+                .AsNoTracking()
+                .ToListAsync();
+
+            ViewBag.ArtistTestimonials = artistTestimonials;
+            ViewBag.TotalTestimonials = await _context.Testimonials
+                .CountAsync(t => t.ArtistId == artistId);
+
             var model = new ArtistDashboardViewModel
             {
                 ArtistName = user.FullName ?? $"{user.FirstName} {user.LastName}".Trim() ?? user.Email ?? "Artist",
@@ -414,10 +426,10 @@ namespace BeautyArtists.Controllers
 
             try
             {
-             if (ImageFile != null && ImageFile.Length > 0)
-{
-    model.ImagePath = await SaveServiceImageAsync(ImageFile);
-}
+                if (ImageFile != null && ImageFile.Length > 0)
+                {
+                    model.ImagePath = await SaveServiceImageAsync(ImageFile);
+                }
 
                 _context.UserServices.Add(model);
                 await _context.SaveChangesAsync();
@@ -457,10 +469,8 @@ namespace BeautyArtists.Controllers
             {
                 var oldImagePath = existingService.ImagePath;
 
-                // Save the new optimized image first
                 var newImagePath = await SaveServiceImageAsync(ImageFile);
 
-                // Delete the old image only after the new one was successfully saved
                 if (!string.IsNullOrEmpty(oldImagePath))
                 {
                     var oldPath = Path.Combine(
@@ -517,7 +527,6 @@ namespace BeautyArtists.Controllers
                 Directory.CreateDirectory(uploadDir);
             }
 
-            // Always save processed service images as JPEG
             var fileName = $"{Guid.NewGuid():N}.jpg";
             var filePath = Path.Combine(uploadDir, fileName);
 
@@ -525,17 +534,14 @@ namespace BeautyArtists.Controllers
 
             using var image = await Image.LoadAsync(inputStream);
 
-            // Correct phone-camera orientation
             image.Mutate(x => x.AutoOrient());
 
-            // Resize large images while maintaining aspect ratio
             image.Mutate(x => x.Resize(new ResizeOptions
             {
                 Mode = ResizeMode.Max,
                 Size = new Size(1200, 1200)
             }));
 
-            // Compress the image
             var encoder = new JpegEncoder
             {
                 Quality = 80
@@ -617,7 +623,7 @@ namespace BeautyArtists.Controllers
         }
 
         // ═══════════════════════════════════════════════════════════
-        // UPDATE TRANSPORT COST - FIXED with dispute block
+        // UPDATE TRANSPORT COST
         // ═══════════════════════════════════════════════════════════
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -633,7 +639,6 @@ namespace BeautyArtists.Controllers
             if (booking == null)
                 return NotFound();
 
-            // ─── 🚫 BLOCK: CANNOT UPDATE DISPUTED BOOKINGS ───
             if (booking.Status == BookingStatus.Disputed || booking.Status == BookingStatus.InReview)
             {
                 TempData["Error"] = "This booking is under dispute. You cannot update transport cost.";
@@ -703,7 +708,7 @@ namespace BeautyArtists.Controllers
                 BankCode = profile.BankCode ?? "",
                 AccountHolderName = profile.AccountHolderName ?? "",
                 IsBankAccountVerified = profile.IsBankAccountVerified,
-                SubaccountCode = profile.SubaccountCode ?? "", // keep for display, but not used
+                SubaccountCode = profile.SubaccountCode ?? "",
                 RecipientCode = profile.RecipientCode ?? "",
                 Banks = banks.Select(b => new SelectListItem
                 {
@@ -735,7 +740,6 @@ namespace BeautyArtists.Controllers
 
             if (profile == null) return NotFound();
 
-            // ─── 1. VALIDATE BANK ACCOUNT ───
             var validationResult = await _paystackService.ValidateBankAccountAsync(
                 model.BankCode, model.AccountNumber);
 
@@ -745,7 +749,6 @@ namespace BeautyArtists.Controllers
                 return View(model);
             }
 
-            // ─── 2. GET ACCOUNT HOLDER NAME ───
             string accountHolderName = string.IsNullOrEmpty(validationResult.AccountHolderName)
                 ? model.AccountHolderName
                 : validationResult.AccountHolderName;
@@ -758,19 +761,16 @@ namespace BeautyArtists.Controllers
 
             var bankName = banks.FirstOrDefault(b => b.Code == model.BankCode)?.Name ?? "";
 
-            // ─── 3. UPDATE PROFILE WITH BANK DETAILS ───
             profile.BankName = bankName;
             profile.BankCode = model.BankCode;
             profile.AccountHolderName = accountHolderName;
             profile.IsBankAccountVerified = true;
             profile.BankAccountVerifiedDate = DateTime.UtcNow;
 
-            // ─── 4. HANDLE TEST MODE ───
             bool isTestMode = _configuration["Paystack:Mode"]?.ToLower() == "test";
 
             if (isTestMode)
             {
-                // ─── TEST MODE: Generate fake recipient code ───
                 profile.RecipientCode = "RCP_TEST_" + Guid.NewGuid().ToString().Substring(0, 8);
                 await _context.SaveChangesAsync();
 
@@ -778,7 +778,6 @@ namespace BeautyArtists.Controllers
                 return RedirectToAction(nameof(Banking));
             }
 
-            // ─── 5. LIVE MODE: CREATE TRANSFER RECIPIENT ───
             string businessName = profile.FullName ?? user.Email ?? "Artist";
 
             var recipientResult = await _paystackService.CreateTransferRecipientAsync(
@@ -794,13 +793,7 @@ namespace BeautyArtists.Controllers
                 return View(model);
             }
 
-            // ─── 6. SAVE RECIPIENT CODE ───
             profile.RecipientCode = recipientResult.RecipientCode;
-
-            // ─── 7. (OPTIONAL) We no longer create subaccounts ───
-            // If you want to keep subaccount for backward compatibility, you can still create it,
-            // but we won't use it in the new flow. For simplicity, we skip it.
-            // profile.SubaccountCode = null; // or keep existing
 
             await _context.SaveChangesAsync();
 
@@ -826,27 +819,27 @@ namespace BeautyArtists.Controllers
             if (isTestMode)
             {
                 return new List<Bank>
-        {
-            new Bank { Name = "ABSA (Test)", Code = "000003" },
-            new Bank { Name = "Capitec (Test)", Code = "000002" },
-            new Bank { Name = "FNB (Test)", Code = "000001" },
-            new Bank { Name = "Standard Bank (Test)", Code = "000004" }
-        };
+                {
+                    new Bank { Name = "ABSA (Test)", Code = "000003" },
+                    new Bank { Name = "Capitec (Test)", Code = "000002" },
+                    new Bank { Name = "FNB (Test)", Code = "000001" },
+                    new Bank { Name = "Standard Bank (Test)", Code = "000004" }
+                };
             }
 
             return new List<Bank>
-    {
-        new Bank { Name = "ABSA", Code = "632005" },
-        new Bank { Name = "Capitec", Code = "470010" },
-        new Bank { Name = "FNB", Code = "250655" },
-        new Bank { Name = "Nedbank", Code = "198765" },
-        new Bank { Name = "Standard Bank", Code = "051001" },
-        new Bank { Name = "Bank Zero", Code = "679000" },
-        new Bank { Name = "Discovery Bank", Code = "679000" },
-        new Bank { Name = "TymeBank", Code = "678910" },
-        new Bank { Name = "African Bank", Code = "430000" },
-        new Bank { Name = "Investec", Code = "580105" }
-    };
+            {
+                new Bank { Name = "ABSA", Code = "632005" },
+                new Bank { Name = "Capitec", Code = "470010" },
+                new Bank { Name = "FNB", Code = "250655" },
+                new Bank { Name = "Nedbank", Code = "198765" },
+                new Bank { Name = "Standard Bank", Code = "051001" },
+                new Bank { Name = "Bank Zero", Code = "679000" },
+                new Bank { Name = "Discovery Bank", Code = "679000" },
+                new Bank { Name = "TymeBank", Code = "678910" },
+                new Bank { Name = "African Bank", Code = "430000" },
+                new Bank { Name = "Investec", Code = "580105" }
+            };
         }
 
         [HttpGet]
@@ -866,7 +859,7 @@ namespace BeautyArtists.Controllers
         }
 
         // ═══════════════════════════════════════════════════════════
-        // ARTIST UPDATE STATUS - COMPLETE WITH DEPOSIT DEADLINE
+        // ARTIST UPDATE STATUS
         // ═══════════════════════════════════════════════════════════
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -891,7 +884,6 @@ namespace BeautyArtists.Controllers
                     return RedirectToAction(nameof(MyAppointments));
                 }
 
-                // ─── 🚫 BLOCK: CANNOT UPDATE DISPUTED BOOKINGS ───
                 if (booking.Status == BookingStatus.Disputed || booking.Status == BookingStatus.InReview)
                 {
                     TempData["Error"] = "This booking is under dispute. Please wait for admin resolution.";
@@ -933,7 +925,6 @@ namespace BeautyArtists.Controllers
 
                     booking.Status = BookingStatus.Accepted;
 
-                    // ─── ✅ ADD: DEPOSIT DEADLINE (12 HOURS) ───
                     booking.PaymentWindowOpen = true;
                     booking.DepositDueDate = DateTime.UtcNow.AddHours(12);
                     booking.PaymentReminder1SentAt = null;
@@ -961,7 +952,6 @@ namespace BeautyArtists.Controllers
                     }
                     catch (Exception ex) { Console.WriteLine($"In-app notification error: {ex.Message}"); }
 
-                    // ─── ✅ SEND DEPOSIT REQUIRED EMAIL ───
                     if (!string.IsNullOrEmpty(booking.Customer?.Email))
                     {
                         try
@@ -1093,7 +1083,7 @@ namespace BeautyArtists.Controllers
         }
 
         // ═══════════════════════════════════════════════════════════
-        // CONFIRM WALK‑IN ACCEPTANCE - FIXED with dispute block
+        // CONFIRM WALK-IN ACCEPTANCE
         // ═══════════════════════════════════════════════════════════
         [HttpGet]
         public async Task<IActionResult> ConfirmAcceptWalkIn(int bookingId)
@@ -1108,7 +1098,6 @@ namespace BeautyArtists.Controllers
             if (booking == null || booking.SelectedLocationType != LocationType.WalkIn)
                 return NotFound();
 
-            // ─── 🚫 BLOCK: CANNOT ACCEPT DISPUTED BOOKINGS ───
             if (booking.Status == BookingStatus.Disputed || booking.Status == BookingStatus.InReview)
             {
                 TempData["Error"] = "This booking is under dispute. You cannot accept it.";
@@ -1146,7 +1135,6 @@ namespace BeautyArtists.Controllers
             if (booking == null)
                 return NotFound();
 
-            // ─── 🚫 BLOCK: CANNOT ACCEPT DISPUTED BOOKINGS ───
             if (booking.Status == BookingStatus.Disputed || booking.Status == BookingStatus.InReview)
             {
                 TempData["Error"] = "This booking is under dispute. You cannot accept it.";
@@ -1162,7 +1150,6 @@ namespace BeautyArtists.Controllers
             booking.IsLocationShared = shareLocation;
             booking.Status = BookingStatus.Accepted;
 
-            // ─── ✅ ADD DEPOSIT DEADLINE FOR WALK-IN TOO ───
             booking.PaymentWindowOpen = true;
             booking.DepositDueDate = DateTime.UtcNow.AddHours(12);
             booking.PaymentReminder1SentAt = null;
@@ -1390,7 +1377,7 @@ namespace BeautyArtists.Controllers
         }
 
         // ══════════════════════════════════
-        //  POST: Artist/CancelByArtist - FIXED with dispute block
+        //  POST: Artist/CancelByArtist
         // ══════════════════════════════════
         [Authorize(Roles = "Artist")]
         [HttpPost]
@@ -1414,7 +1401,6 @@ namespace BeautyArtists.Controllers
                 return RedirectToAction("MyAppointments");
             }
 
-            // ─── 🚫 BLOCK: CANNOT CANCEL DISPUTED BOOKINGS ───
             if (booking.Status == BookingStatus.Disputed || booking.Status == BookingStatus.InReview)
             {
                 TempData["Error"] = "This booking is under dispute. You cannot cancel it.";
@@ -1433,11 +1419,9 @@ namespace BeautyArtists.Controllers
                 return RedirectToAction("MyAppointments");
             }
 
-            // ─── UPDATE STATUS ───
             booking.Status = BookingStatus.Cancelled;
             booking.ArtistNotes = artistNotes ?? "Booking cancelled by artist.";
 
-            // ─── RELEASE THE SLOT ───
             if (booking.AvailabilitySlotId.HasValue)
             {
                 var slot = await _context.ArtistAvailabilities
@@ -1445,7 +1429,6 @@ namespace BeautyArtists.Controllers
                 if (slot != null) slot.IsBooked = false;
             }
 
-            // ─── REFUND CLIENT ───
             decimal totalPaid = booking.DepositPaid + booking.FinalPaymentPaid;
 
             if (totalPaid > 0)
@@ -1620,7 +1603,7 @@ namespace BeautyArtists.Controllers
 </div>";
         }
 
-        // ─── ✅ NEW: BUILD DEPOSIT REQUIRED EMAIL ───
+        // ─── BUILD DEPOSIT REQUIRED EMAIL ───
         private string BuildDepositRequiredEmail(Booking booking, string depositUrl)
         {
             var fullBooking = _context.Bookings
@@ -1681,7 +1664,7 @@ namespace BeautyArtists.Controllers
 </div>";
         }
 
-        // ─── ✅ FIXED: IsNewClient based on SPECIFIC SERVICE (UserServiceId) ───
+        // ─── IsNewClient based on SPECIFIC SERVICE (UserServiceId) ───
         private async Task<bool> IsNewClient(string customerId, int userServiceId)
         {
             var existingBookings = await _context.Bookings
@@ -1760,7 +1743,82 @@ namespace BeautyArtists.Controllers
                 await smtpClient.SendMailAsync(mailMessage);
             }
         }
+        // ═══════════════════════════════════════════════════════════
+        // MY TESTIMONIAL — artist writes their own
+        // ═══════════════════════════════════════════════════════════
+        [HttpGet]
+        public async Task<IActionResult> MyTestimonial()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
 
+            var existing = await _context.Testimonials
+                .FirstOrDefaultAsync(t => t.ArtistId == user.Id);
+
+            ViewBag.ArtistName = $"{user.FirstName} {user.LastName}".Trim();
+            return View(existing ?? new Testimonial());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MyTestimonial(Testimonial model, IFormFile? PhotoFile)
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            if (string.IsNullOrWhiteSpace(model.Message))
+            {
+                ModelState.AddModelError("Message", "Please write your testimonial.");
+                ViewBag.ArtistName = $"{user.FirstName} {user.LastName}".Trim();
+                return View(model);
+            }
+
+            var existing = await _context.Testimonials
+                .FirstOrDefaultAsync(t => t.ArtistId == user.Id);
+
+            if (existing == null)
+            {
+                existing = new Testimonial
+                {
+                    ArtistId = user.Id,
+                    CustomerName = $"{user.FirstName} {user.LastName}".Trim(),
+                    IsFeatured = true,
+                    CreatedAt = DateTime.Now
+                };
+                _context.Testimonials.Add(existing);
+            }
+
+            existing.Message = model.Message;
+            existing.CustomerName = $"{user.FirstName} {user.LastName}".Trim();
+
+            if (PhotoFile != null && PhotoFile.Length > 0)
+            {
+                var uploadDir = Path.Combine(_env.WebRootPath, "uploads", "testimonials");
+                if (!Directory.Exists(uploadDir)) Directory.CreateDirectory(uploadDir);
+
+                if (!string.IsNullOrEmpty(existing.PhotoUrl))
+                {
+                    var oldPath = Path.Combine(_env.WebRootPath, existing.PhotoUrl.TrimStart('/'));
+                    if (System.IO.File.Exists(oldPath)) System.IO.File.Delete(oldPath);
+                }
+
+                var fileName = Guid.NewGuid().ToString("N") + Path.GetExtension(PhotoFile.FileName);
+                var filePath = Path.Combine(uploadDir, fileName);
+
+                using var stream = new FileStream(filePath, FileMode.Create);
+                await PhotoFile.CopyToAsync(stream);
+
+                existing.PhotoUrl = "/uploads/testimonials/" + fileName;
+            }
+
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = existing.Id == 0
+                ? "Your testimonial has been published!"
+                : "Your testimonial has been updated!";
+
+            return RedirectToAction(nameof(MyTestimonial));
+        }
         [HttpGet]
         public async Task<IActionResult> TestEmail()
         {

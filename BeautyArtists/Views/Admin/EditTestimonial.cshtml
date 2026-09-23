@@ -1,0 +1,247 @@
+﻿@model BeautyArtists.Models.Testimonial
+@using BeautyArtists.Models
+@{
+    bool isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit Testimonial" : "Add Testimonial";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var artists = ViewBag.Artists as IList<ApplicationUser> ?? new List<ApplicationUser>();
+}
+
+@section Styles {
+    <style>
+        .tc-eyebrow {
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: rgba(255,215,0,0.35);
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .tc-heading {
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: #FFD700;
+            margin: 0 0 24px;
+        }
+
+        .tc-card {
+            background: #0b0b0b;
+            border: 1px solid rgba(255,215,0,0.12);
+            border-radius: 18px;
+            max-width: 640px;
+            overflow: hidden;
+        }
+
+        .tc-card-header {
+            background: linear-gradient(135deg, #0a0000, #150500);
+            border-bottom: 1px solid rgba(255,215,0,0.08);
+            padding: 18px 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .tc-card-header-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #b30000, #FFD700);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #000;
+        }
+
+        .tc-card-header-title {
+            font-size: 0.85rem;
+            font-weight: 800;
+            color: #FFD700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin: 0;
+        }
+
+        .tc-card-body {
+            padding: 24px;
+        }
+
+        .tc-field {
+            margin-bottom: 18px;
+        }
+
+        .tc-label {
+            display: block;
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: rgba(255,215,0,0.5);
+            margin-bottom: 7px;
+        }
+
+        .tc-input, .tc-textarea, .tc-select {
+            width: 100%;
+            background: rgba(255,255,255,0.04) !important;
+            border: 1px solid rgba(255,215,0,0.15) !important;
+            border-radius: 10px !important;
+            color: #fff !important;
+            padding: 11px 14px !important;
+            font-size: 0.88rem;
+        }
+
+            .tc-input:focus, .tc-textarea:focus, .tc-select:focus {
+                outline: none !important;
+                border-color: rgba(255,215,0,0.4) !important;
+                box-shadow: none !important;
+            }
+
+        .tc-textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        .tc-select option {
+            background: #111;
+            color: #fff;
+        }
+
+        .tc-hint {
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.3);
+            margin-top: 5px;
+            display: block;
+        }
+
+        .tc-check-wrap {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+            background: rgba(255,215,0,0.04);
+            border: 1px solid rgba(255,215,0,0.12);
+            border-radius: 10px;
+            margin-bottom: 22px;
+        }
+
+        .tc-check-input {
+            width: 18px;
+            height: 18px;
+            accent-color: #FFD700;
+            cursor: pointer;
+        }
+
+        .tc-check-label {
+            font-size: 0.83rem;
+            color: rgba(255,255,255,0.7);
+            font-weight: 600;
+            margin: 0;
+            cursor: pointer;
+        }
+
+        .tc-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .tc-btn-save {
+            flex: 1;
+            padding: 12px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #b30000, #FFD700);
+            color: #000;
+            font-weight: 800;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            border: none;
+            cursor: pointer;
+        }
+
+        .tc-btn-cancel {
+            flex: 1;
+            padding: 12px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.45);
+            font-weight: 700;
+            font-size: 0.8rem;
+            text-decoration: none;
+            text-align: center;
+        }
+    </style>
+}
+
+<div class="container-fluid px-4">
+    <span class="tc-eyebrow">Administration</span>
+    <h1 class="tc-heading">@(isEdit ? "Edit Testimonial" : "Add Testimonial")</h1>
+
+    <div class="tc-card">
+        <div class="tc-card-header">
+            <div class="tc-card-header-icon"><i class="bi bi-chat-quote-fill"></i></div>
+            <div><p class="tc-card-header-title">@(isEdit ? "Update" : "New Testimonial")</p></div>
+        </div>
+        <div class="tc-card-body">
+            <form asp-action="@(isEdit ? "EditTestimonial" : "CreateTestimonial")" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                @if (isEdit)
+                {
+                    <input type="hidden" asp-for="Id" />
+                }
+                @if (!string.IsNullOrEmpty(Model.PhotoUrl))
+                {
+                    <input type="hidden" asp-for="PhotoUrl" />
+                }
+
+                <div class="tc-field">
+                    <label class="tc-label">Name</label>
+                    <input asp-for="CustomerName" class="tc-input" placeholder="e.g. Lerato M." />
+                </div>
+
+                <div class="tc-field">
+                    <label class="tc-label">Testimonial</label>
+                    <textarea asp-for="Message" class="tc-textarea" placeholder="What did they say?"></textarea>
+                </div>
+
+                <div class="tc-field">
+                    <label class="tc-label">Photo (optional)</label>
+                    <input type="file" name="PhotoFile" accept="image/*" class="tc-input" />
+                    @if (!string.IsNullOrEmpty(Model.PhotoUrl))
+                    {
+                        <span class="tc-hint">Current photo will be replaced if you upload a new one.</span>
+                    }
+                </div>
+
+                <div class="tc-field">
+                    <label class="tc-label">Link to Artist (optional)</label>
+                    <select asp-for="ArtistId" class="tc-select">
+                        <option value="">— No artist / platform testimonial —</option>
+                        @foreach (var artist in artists)
+                        {
+                            <option value="@artist.Id" selected="@(Model.ArtistId == artist.Id ? "selected" : null)">
+                                @artist.FirstName @artist.LastName — @artist.Email
+                            </option>
+                        }
+                    </select>
+                    <span class="tc-hint">If linked, this testimonial appears on that artist's profile alongside their reviews.</span>
+                </div>
+
+                <div class="tc-check-wrap">
+                    <input asp-for="IsFeatured" class="tc-check-input" type="checkbox" id="isFeatured" />
+                    <label class="tc-check-label" for="isFeatured">Show on homepage</label>
+                </div>
+
+                <div class="tc-actions">
+                    <button type="submit" class="tc-btn-save">
+                        <i class="bi bi-check-lg"></i> @(isEdit ? "Save Changes" : "Add Testimonial")
+                    </button>
+                    <a asp-action="Testimonials" class="tc-btn-cancel">
+                        <i class="bi bi-x-lg"></i> Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

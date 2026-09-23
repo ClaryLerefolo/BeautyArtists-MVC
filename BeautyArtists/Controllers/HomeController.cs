@@ -37,7 +37,6 @@ namespace BeautyArtists.Controllers
         // ??? HELPER: Calculate client total ???
         private decimal GetClientTotal(decimal servicePrice)
         {
-            // Client pays: Artist Price + 4% markup + R5 booking fee
             var markedUpPrice = servicePrice + (servicePrice * CLIENT_MARKUP);
             return markedUpPrice + BOOKING_FEE;
         }
@@ -72,7 +71,13 @@ namespace BeautyArtists.Controllers
         {
             var banners = await _context.HeroBanners.AsNoTracking().ToListAsync();
             var categories = await _context.ServiceCategories.AsNoTracking().ToListAsync();
-            var testimonials = await _context.Testimonials.AsNoTracking().ToListAsync();
+
+            // ??? TESTIMONIALS: only featured, newest first ???
+            var testimonials = await _context.Testimonials
+                .Where(t => t.IsFeatured)
+                .OrderByDescending(t => t.CreatedAt)
+                .AsNoTracking()
+                .ToListAsync();
 
             // One service per artist — newest active one
             var featuredServices = await _context.UserServices
@@ -136,6 +141,7 @@ namespace BeautyArtists.Controllers
         {
             return View();
         }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SubmitReport(string category, string description, string email, List<IFormFile> attachments)
@@ -307,7 +313,7 @@ namespace BeautyArtists.Controllers
         }
 
         // ???????????????????????????????????????????????????????????????
-        //  VIEW SERVICE - ? FIXED with client price display
+        //  VIEW SERVICE
         // ???????????????????????????????????????????????????????????????
         public async Task<IActionResult> ViewService(string artistId)
         {
@@ -344,6 +350,11 @@ namespace BeautyArtists.Controllers
                 .AsNoTracking()
                 .ToListAsync();
 
+            // ??? ARTIST'S TESTIMONIAL (written by them) ???
+            ViewBag.ArtistTestimonial = await _context.Testimonials
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => t.ArtistId == artistId);
+
             // GROUP by category — one representative service per category
             var groupedServices = userServices
                 .GroupBy(us => us.Service?.ServiceCategory?.Name ?? "Other")
@@ -362,7 +373,6 @@ namespace BeautyArtists.Controllers
                     : artist.ArtistProfile?.Province ?? "",
                 ArtistProfilePicture = artist.ArtistProfile?.ProfilePictureUrl ?? "/images/default-profile.png",
                 Services = groupedServices.Select(us => {
-                    // ? FIXED: Calculate client price with 4% markup
                     var breakdown = GetPriceBreakdown(us.Price);
 
                     return new ServiceListViewModel.ServiceItem
@@ -373,7 +383,6 @@ namespace BeautyArtists.Controllers
                         Category = us.Service?.ServiceCategory?.Name ?? "Uncategorized",
                         CategoryId = us.Service?.CategoryId ?? 0,
                         Price = us.Price,
-                       
                         ImagePath = us.ImagePath ?? us.Service?.ImagePath,
                         ArtistName = !string.IsNullOrEmpty(artist.FirstName)
                             ? $"{artist.FirstName} {artist.LastName}".Trim()
@@ -393,7 +402,7 @@ namespace BeautyArtists.Controllers
         }
 
         // ???????????????????????????????????????????????????????????????
-        //  TOP RATED - ? FIXED with client price display
+        //  TOP RATED
         // ???????????????????????????????????????????????????????????????
         public async Task<IActionResult> TopRated()
         {
@@ -441,8 +450,6 @@ namespace BeautyArtists.Controllers
                             Category = x.UserService.Service?.ServiceCategory?.Name ?? "Uncategorized",
                             CategoryId = x.UserService.Service?.CategoryId ?? 0,
                             Price = x.UserService.Price,
-                            // ? NEW: Client-facing price with markup
-                         
                             ImagePath = x.UserService.ImagePath ?? x.UserService.Service?.ImagePath,
                             ArtistName = !string.IsNullOrEmpty(x.UserService.Artist?.FirstName)
                                 ? $"{x.UserService.Artist.FirstName} {x.UserService.Artist.LastName}".Trim()
@@ -480,7 +487,7 @@ namespace BeautyArtists.Controllers
         }
 
         // ???????????????????????????????????????????????????????????????
-        //  ALL SERVICES - ? FIXED with client price display
+        //  ALL SERVICES
         // ???????????????????????????????????????????????????????????????
         public async Task<IActionResult> AllServices(int page = 1, int pageSize = 12)
         {
@@ -526,7 +533,6 @@ namespace BeautyArtists.Controllers
                             Category = x.UserService.Service?.ServiceCategory?.Name ?? "Uncategorized",
                             CategoryId = x.UserService.Service?.CategoryId ?? 0,
                             Price = x.UserService.Price,
-                         
                             ImagePath = x.UserService.ImagePath ?? x.UserService.Service?.ImagePath,
                             ArtistName = !string.IsNullOrEmpty(x.UserService.Artist?.FirstName)
                                 ? $"{x.UserService.Artist.FirstName} {x.UserService.Artist.LastName}".Trim()
@@ -590,16 +596,13 @@ namespace BeautyArtists.Controllers
 
             foreach (var a in artists)
             {
-                // ??? ? NEW: Calculate average rating for this artist ???
                 double averageRating = 0;
                 int reviewCount = 0;
 
-                // Get all UserService IDs for this artist
                 var userServiceIds = a.UserServices?.Select(us => us.Id).ToList() ?? new List<int>();
 
                 if (userServiceIds.Any())
                 {
-                    // Get all reviews for this artist's services
                     var reviews = await _context.Reviews
                         .Where(r => r.Booking != null && userServiceIds.Contains(r.Booking.UserServiceId))
                         .AsNoTracking()
@@ -631,7 +634,6 @@ namespace BeautyArtists.Controllers
                         .Take(3)
                         .Select(us => us.Service?.Name ?? "Unnamed Service")
                         .ToList(),
-                    // ??? ? NEW: Set rating properties ???
                     AverageRating = averageRating,
                     ReviewCount = reviewCount
                 });
@@ -645,7 +647,7 @@ namespace BeautyArtists.Controllers
         }
 
         // ???????????????????????????????????????????????????????????????
-        //  CATALOGUE - ? FIXED with client price display
+        //  CATALOGUE
         // ???????????????????????????????????????????????????????????????
         [AllowAnonymous]
         public async Task<IActionResult> Catalogue(string artistId, int categoryId)
@@ -712,7 +714,6 @@ namespace BeautyArtists.Controllers
                             Category = us.Service?.ServiceCategory?.Name ?? "Uncategorized",
                             CategoryId = us.Service?.CategoryId ?? 0,
                             Price = us.Price,
-                          
                             ImagePath = us.ImagePath ?? us.Service?.ImagePath,
                             ArtistName = artistName,
                             ArtistId = us.ArtistId,
@@ -737,7 +738,7 @@ namespace BeautyArtists.Controllers
         }
 
         // ???????????????????????????????????????????????????????????????
-        //  CATEGORY SERVICES - ? FIXED with client price display
+        //  CATEGORY SERVICES
         // ???????????????????????????????????????????????????????????????
         [Route("Home/CategoryServices/{categoryId}")]
         public async Task<IActionResult> CategoryServices(int categoryId, int page = 1, int pageSize = 12)
@@ -794,7 +795,6 @@ namespace BeautyArtists.Controllers
                         Category = x.UserService.Service?.ServiceCategory?.Name ?? "Uncategorized",
                         CategoryId = x.UserService.Service?.CategoryId ?? 0,
                         Price = x.UserService.Price,
-                    
                         ImagePath = x.UserService.ImagePath ?? x.UserService.Service?.ImagePath,
                         ArtistName = !string.IsNullOrEmpty(x.UserService.Artist?.FirstName)
                             ? $"{x.UserService.Artist.FirstName} {x.UserService.Artist.LastName}".Trim()
