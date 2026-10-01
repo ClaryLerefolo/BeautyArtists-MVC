@@ -1,9 +1,12 @@
+using BeautyArtists.Data;
 using BeautyArtists.Models;
+using BeautyArtists.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
+using System;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Threading.Tasks;
@@ -16,17 +19,21 @@ namespace BeautyArtists.Areas.Identity.Pages.Account
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly RoleManager<IdentityRole> _roleManager;
         private readonly IEmailSender _emailSender;
+        private readonly IReferralService _referralService;
 
         public RegisterArtistModel(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
             RoleManager<IdentityRole> roleManager,
-            IEmailSender emailSender)
+            IEmailSender emailSender,
+            ApplicationDbContext context,
+            IReferralService referralService)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _roleManager = roleManager;
             _emailSender = emailSender;
+            _referralService = referralService;
         }
 
         [BindProperty]
@@ -43,6 +50,10 @@ namespace BeautyArtists.Areas.Identity.Pages.Account
             [Required]
             [EmailAddress]
             public string Email { get; set; }
+
+            [Display(Name = "Referral Code (Optional)")]
+            [StringLength(20)]
+            public string? ReferralCode { get; set; }
 
             [Required]
             [DataType(DataType.Password)]
@@ -93,6 +104,53 @@ namespace BeautyArtists.Areas.Identity.Pages.Account
                         return Page();
                     }
 
+                    // ???????????????????????????????????????????????????????????
+                    // REFERRAL SYSTEM
+                    // 1. Generate this artist's own referral code
+                    // 2. If they entered someone's code, credit that referrer
+                    // ???????????????????????????????????????????????????????????
+                    try
+                    {
+                        // ??? 1. Generate + save this user's own code ???
+                        var newCode = await _referralService.GenerateUniqueCodeAsync(
+                            string.IsNullOrEmpty(user.FirstName) ? "USER" : user.FirstName);
+
+                        user.ReferralCode = newCode;
+                        await _userManager.UpdateAsync(user);
+
+                        Console.WriteLine($"? Referral code generated for {user.Email}: {newCode}");
+
+                        // ??? 2. Did they enter someone's code on signup? ???
+                        if (!string.IsNullOrWhiteSpace(Input.ReferralCode))
+                        {
+                            var validation = await _referralService.ValidateCodeAsync(
+                                Input.ReferralCode, user.Id);
+
+                            if (validation.Success && !string.IsNullOrEmpty(validation.ReferrerUserId))
+                            {
+                                await _referralService.CreateReferralAsync(
+                                    validation.ReferrerUserId,
+                                    user.Id,
+                                    Input.ReferralCode);
+
+                                Console.WriteLine($"? Referral recorded: {user.Email} was referred by {validation.ReferrerName} ({validation.ReferrerUserId})");
+                            }
+                            else
+                            {
+                                // Invalid code — don't block registration
+                                Console.WriteLine($"?? Referral code '{Input.ReferralCode}' rejected for {user.Email}: {validation.Message}");
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        // Never let referral failure crash registration
+                        Console.WriteLine($"? Referral setup failed for {user.Email}: {ex.Message}");
+                    }
+
+                    // ???????????????????????????????????????????????????????????
+                    // EMAIL CONFIRMATION
+                    // ???????????????????????????????????????????????????????????
                     var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
                     code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
 

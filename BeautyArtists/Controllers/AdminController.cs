@@ -24,6 +24,8 @@ namespace BeautyArtists.Controllers
         private readonly ICommunicationService _commService;
         private readonly IPaystackService _paystackService;
         private readonly IEmailSender _emailSender;
+        private readonly IReferralService _referralService;
+
 
         // ─── PRICING CONSTANTS ───
         private const decimal CLIENT_MARKUP_RATE = 0.04m;
@@ -38,7 +40,8 @@ namespace BeautyArtists.Controllers
             IWebHostEnvironment hostEnvironment,
             ICommunicationService commService,
             IPaystackService paystackService,
-            IEmailSender emailSender)
+            IEmailSender emailSender,
+            IReferralService referralService)
         {
             _context = context;
             _userManager = userManager;
@@ -46,6 +49,7 @@ namespace BeautyArtists.Controllers
             _commService = commService;
             _paystackService = paystackService;
             _emailSender = emailSender;
+            _referralService = referralService;
         }
 
         // ─── HELPERS ───
@@ -1381,7 +1385,7 @@ namespace BeautyArtists.Controllers
 
             return RedirectToAction(nameof(Testimonials));
         }
-
+       
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteTestimonial(int id)
@@ -1405,5 +1409,88 @@ namespace BeautyArtists.Controllers
             TempData["Success"] = "Testimonial deleted.";
             return RedirectToAction(nameof(Testimonials));
         }
+        // ═══════════════════════════════════════════════════════════
+        // REFERRALS — admin monitoring
+        // ═══════════════════════════════════════════════════════════
+        [HttpGet]
+        public async Task<IActionResult> Referrals()
+        {
+            var referrals = await _context.Referrals
+                .Include(r => r.Referrer)
+                .Include(r => r.ReferredUser)
+                .OrderByDescending(r => r.CreatedAt)
+                .AsNoTracking()
+                .ToListAsync();
+
+            var leaderboard = await _referralService.GetCurrentWeekLeaderboardAsync();
+            var winners = await _referralService.GetAllWinnersAsync();
+
+            ViewBag.Leaderboard = leaderboard;
+            ViewBag.Winners = winners;
+            ViewBag.CampaignStart = _referralService.CampaignStart;
+            ViewBag.CampaignEnd = _referralService.CampaignEnd;
+            ViewBag.PointsPerReferral = _referralService.PointsPerReferral;
+
+            return View(referrals);
+        }
+
+        // ═══════════════════════════════════════════════════════════
+        // REFERRAL WINNERS — admin payment tracking
+        // ═══════════════════════════════════════════════════════════
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MarkWinnerAsPaid(int winnerId, string paymentReference)
+        {
+            var winner = await _context.ReferralCampaignWinners.FindAsync(winnerId);
+            if (winner == null)
+            {
+                TempData["Error"] = "Winner record not found.";
+                return RedirectToAction(nameof(Referrals));
+            }
+
+            if (winner.PaidAt != null)
+            {
+                TempData["Error"] = "This winner has already been marked as paid.";
+                return RedirectToAction(nameof(Referrals));
+            }
+
+            if (string.IsNullOrWhiteSpace(paymentReference))
+            {
+                TempData["Error"] = "Payment reference is required (e.g. EFT reference number).";
+                return RedirectToAction(nameof(Referrals));
+            }
+
+            winner.PaidAt = DateTime.Now;
+            winner.PaidByAdminId = _userManager.GetUserId(User);
+            winner.PaymentReference = paymentReference.Trim();
+
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = $"Winner marked as paid. Reference: {paymentReference}";
+            return RedirectToAction(nameof(Referrals));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RecordLastWeekWinners()
+        {
+            var todayMonday = GetMondayOfWeek(DateTime.Now);
+            var lastWeekMonday = todayMonday.AddDays(-7);
+
+            var recorded = await _referralService.RecordWeeklyWinnersAsync(lastWeekMonday);
+
+            TempData["Success"] = recorded > 0
+                ? $"Recorded {recorded} winner(s) for week starting {lastWeekMonday:dd MMM yyyy}."
+                : "No new winners to record for last week.";
+
+            return RedirectToAction(nameof(Referrals));
+        }
+
+        private static DateTime GetMondayOfWeek(DateTime date)
+        {
+            int diff = (7 + (date.DayOfWeek - DayOfWeek.Monday)) % 7;
+            return date.AddDays(-1 * diff).Date;
+        }
+     
     }
 }

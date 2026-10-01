@@ -29,6 +29,7 @@ namespace BeautyArtists.Controllers
         private readonly INotificationService _notificationService;
         private readonly IPaystackService _paystackService;
         private readonly IConfiguration _configuration;
+        private readonly IReferralService _referralService;
 
         // ─── PRICING CONSTANTS ───
         private const decimal CLIENT_MARKUP_RATE = 0.04m;
@@ -44,7 +45,8 @@ namespace BeautyArtists.Controllers
             ICommunicationService communicationService,
             INotificationService notificationService,
             IPaystackService paystackService,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            IReferralService referralService)
         {
             _context = context;
             _userManager = userManager;
@@ -53,6 +55,7 @@ namespace BeautyArtists.Controllers
             _notificationService = notificationService;
             _paystackService = paystackService;
             _configuration = configuration;
+            _referralService = referralService;
         }
 
         // ═══════════════════════════════════════════════════════════
@@ -82,7 +85,6 @@ namespace BeautyArtists.Controllers
                 .AsNoTracking()
                 .CountAsync();
 
-            // ─── DISPUTE COUNTS ───
             var disputedCount = await _context.Bookings
                 .Where(b => b.UserService.ArtistId == artistId
                             && (b.Status == BookingStatus.Disputed || b.Status == BookingStatus.InReview))
@@ -1052,6 +1054,27 @@ namespace BeautyArtists.Controllers
                     booking.Status = BookingStatus.Completed;
                     await _context.SaveChangesAsync();
 
+                    // ═══════════════════════════════════════════════════════════
+                    // REFERRAL QUALIFICATION
+                    // If this artist was referred, credit the referrer now
+                    // ═══════════════════════════════════════════════════════════
+                    try
+                    {
+                        var qualified = await _referralService.TryQualifyReferralAsync(
+                            artistUserId: artistId,
+                            bookingId: booking.Id,
+                            bookingAmount: booking.TotalAmount);
+
+                        if (qualified)
+                        {
+                            Console.WriteLine($"✅ Referral qualified for artist {artistId} on booking #{booking.Id}");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"❌ Referral qualification failed for booking {booking.Id}: {ex.Message}");
+                    }
+
                     try
                     {
                         if (!string.IsNullOrEmpty(booking.CustomerId))
@@ -1743,6 +1766,7 @@ namespace BeautyArtists.Controllers
                 await smtpClient.SendMailAsync(mailMessage);
             }
         }
+
         // ═══════════════════════════════════════════════════════════
         // MY TESTIMONIAL — artist writes their own
         // ═══════════════════════════════════════════════════════════
@@ -1782,6 +1806,7 @@ namespace BeautyArtists.Controllers
                 {
                     ArtistId = user.Id,
                     CustomerName = $"{user.FirstName} {user.LastName}".Trim(),
+                    PhotoUrl = "",
                     IsFeatured = true,
                     CreatedAt = DateTime.Now
                 };
@@ -1819,6 +1844,7 @@ namespace BeautyArtists.Controllers
 
             return RedirectToAction(nameof(MyTestimonial));
         }
+
         [HttpGet]
         public async Task<IActionResult> TestEmail()
         {
@@ -1839,6 +1865,44 @@ namespace BeautyArtists.Controllers
                 Console.WriteLine($"❌ [Test] Email failed: {ex.Message}");
                 return Content($"Error: {ex.Message}");
             }
+        }
+        // ═══════════════════════════════════════════════════════════
+        // MY REFERRALS — artist's referral dashboard
+        // ═══════════════════════════════════════════════════════════
+        [HttpGet]
+        public async Task<IActionResult> MyReferrals()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            // ─── SELF-HEAL: generate code if missing ───
+            if (string.IsNullOrEmpty(user.ReferralCode))
+            {
+                try
+                {
+                    var newCode = await _referralService.GenerateUniqueCodeAsync(
+                        string.IsNullOrEmpty(user.FirstName) ? "USER" : user.FirstName);
+
+                    user.ReferralCode = newCode;
+                    await _userManager.UpdateAsync(user);
+
+                    Console.WriteLine($"✅ Auto-generated referral code {newCode} for {user.Email}");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"❌ Failed to auto-generate referral code: {ex.Message}");
+                }
+            }
+
+            var stats = await _referralService.GetUserStatsAsync(user.Id);
+            var referrals = await _referralService.GetUserReferralsAsync(user.Id);
+            var leaderboard = await _referralService.GetCurrentWeekLeaderboardAsync();
+
+            ViewBag.Stats = stats;
+            ViewBag.Referrals = referrals;
+            ViewBag.Leaderboard = leaderboard;
+
+            return View();
         }
     }
 }

@@ -1,0 +1,478 @@
+﻿@model List<BeautyArtists.Models.Referral>
+@{
+    ViewData["Title"] = "Referrals";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+
+    var leaderboard = ViewBag.Leaderboard as List<BeautyArtists.Models.ViewModels.LeaderboardEntry> ?? new();
+    var campaignStart = ViewBag.CampaignStart as DateTime? ?? DateTime.Now;
+    var campaignEnd = ViewBag.CampaignEnd as DateTime? ?? DateTime.Now;
+    var pointsPerReferral = ViewBag.PointsPerReferral as int? ?? 10;
+
+    var totalReferrals = Model.Count;
+    var qualified = Model.Count(r => r.Status == BeautyArtists.Models.ReferralStatus.Qualified);
+    var pending = Model.Count(r => r.Status == BeautyArtists.Models.ReferralStatus.Pending);
+    var winners = ViewBag.Winners as List<BeautyArtists.Models.ReferralCampaignWinner> ?? new();
+}
+
+@section Styles {
+    <style>
+        .ar-eyebrow {
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: rgba(255,215,0,0.35);
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .ar-heading {
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: #FFD700;
+            margin: 0 0 20px;
+        }
+
+        .ar-campaign {
+            background: linear-gradient(135deg, #0a0000, #150500);
+            border: 1px solid rgba(255,215,0,0.2);
+            border-radius: 14px;
+            padding: 18px 22px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .ar-campaign-info {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .ar-campaign-title {
+            font-size: 0.7rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: rgba(255,215,0,0.5);
+            margin: 0 0 6px;
+            font-weight: 700;
+        }
+
+        .ar-campaign-dates {
+            font-size: 1.05rem;
+            color: #FFD700;
+            font-weight: 900;
+            margin: 0;
+        }
+
+        .ar-campaign-points {
+            font-size: 0.75rem;
+            color: rgba(255,255,255,0.4);
+            margin: 4px 0 0;
+        }
+
+        .ar-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        @@media (max-width: 600px) {
+            .ar-stats {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .ar-stat {
+            background: #0b0b0b;
+            border: 1px solid rgba(255,215,0,0.1);
+            border-radius: 14px;
+            padding: 18px 20px;
+        }
+
+        .ar-stat-num {
+            font-size: 1.9rem;
+            font-weight: 900;
+            color: #FFD700;
+            line-height: 1;
+            margin-bottom: 4px;
+        }
+
+        .ar-stat-label {
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.3);
+        }
+
+        .ar-stat.pending .ar-stat-num {
+            color: #ffa500;
+        }
+
+        .ar-stat.qualified .ar-stat-num {
+            color: #00c853;
+        }
+
+        .ar-section-title {
+            font-size: 0.75rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.5);
+            margin: 0 0 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+            .ar-section-title i {
+                color: #FFD700;
+            }
+
+        .ar-lb {
+            background: #0b0b0b;
+            border: 1px solid rgba(255,215,0,0.1);
+            border-radius: 14px;
+            overflow: hidden;
+            margin-bottom: 32px;
+        }
+
+        .ar-lb-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 18px;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            font-size: 0.85rem;
+        }
+
+            .ar-lb-row:last-child {
+                border-bottom: none;
+            }
+
+        .ar-lb-rank {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 0.75rem;
+            flex-shrink: 0;
+            background: rgba(255,255,255,0.05);
+            color: rgba(255,255,255,0.4);
+        }
+
+            .ar-lb-rank.gold {
+                background: linear-gradient(135deg,#FFD700,#b8860b);
+                color: #000;
+            }
+
+            .ar-lb-rank.silver {
+                background: linear-gradient(135deg,#c0c0c0,#808080);
+                color: #000;
+            }
+
+            .ar-lb-rank.bronze {
+                background: linear-gradient(135deg,#cd7f32,#8b4513);
+                color: #000;
+            }
+
+        .ar-lb-name {
+            flex: 1;
+            color: rgba(255,255,255,0.75);
+            font-weight: 600;
+        }
+
+        .ar-lb-points {
+            font-weight: 900;
+            color: #FFD700;
+        }
+
+        .ar-table-wrap {
+            background: #0b0b0b;
+            border: 1px solid rgba(255,215,0,0.1);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+
+        .ar-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+            .ar-table thead tr {
+                background: rgba(255,215,0,0.04);
+            }
+
+            .ar-table th {
+                padding: 11px 16px;
+                font-size: 0.68rem;
+                font-weight: 700;
+                letter-spacing: 2px;
+                text-transform: uppercase;
+                color: rgba(255,215,0,0.4);
+                text-align: left;
+            }
+
+            .ar-table td {
+                padding: 12px 16px;
+                font-size: 0.83rem;
+                color: rgba(255,255,255,0.65);
+                border-bottom: 1px solid rgba(255,255,255,0.04);
+            }
+
+            .ar-table tr:last-child td {
+                border-bottom: none;
+            }
+
+        .ar-badge {
+            display: inline-block;
+            font-size: 0.6rem;
+            font-weight: 800;
+            padding: 3px 10px;
+            border-radius: 20px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .ar-badge-pending {
+            background: rgba(255,165,0,0.12);
+            color: #ffa500;
+            border: 1px solid rgba(255,165,0,0.28);
+        }
+
+        .ar-badge-qualified {
+            background: rgba(0,200,83,0.12);
+            color: #00c853;
+            border: 1px solid rgba(0,200,83,0.28);
+        }
+
+        .ar-badge-expired {
+            background: rgba(255,255,255,0.05);
+            color: rgba(255,255,255,0.4);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .ar-empty {
+            padding: 50px 20px;
+            text-align: center;
+            color: rgba(255,255,255,0.25);
+        }
+    </style>
+}
+
+<span class="ar-eyebrow">Administration</span>
+<h1 class="ar-heading">Referral Campaign</h1>
+
+@* ── CAMPAIGN INFO ── *@
+<div class="ar-campaign">
+    <div class="ar-campaign-info">
+        <p class="ar-campaign-title">Campaign Period</p>
+        <p class="ar-campaign-dates">@campaignStart.ToString("dd MMM yyyy") → @campaignEnd.ToString("dd MMM yyyy")</p>
+        <p class="ar-campaign-points">@pointsPerReferral points per successful referral · Min booking R250</p>
+    </div>
+</div>
+
+@* ── STATS ── *@
+<div class="ar-stats">
+    <div class="ar-stat">
+        <div class="ar-stat-num">@totalReferrals</div>
+        <div class="ar-stat-label">Total Referrals</div>
+    </div>
+    <div class="ar-stat qualified">
+        <div class="ar-stat-num">@qualified</div>
+        <div class="ar-stat-label">Qualified</div>
+    </div>
+    <div class="ar-stat pending">
+        <div class="ar-stat-num">@pending</div>
+        <div class="ar-stat-label">Pending</div>
+    </div>
+</div>
+
+@* ── CURRENT WEEK LEADERBOARD ── *@
+<h2 class="ar-section-title"><i class="bi bi-trophy-fill"></i> This Week's Leaderboard</h2>
+
+<div class="ar-lb">
+    @if (!leaderboard.Any())
+    {
+        <div class="ar-empty">No referrals this week yet.</div>
+    }
+    else
+    {
+        @foreach (var entry in leaderboard.Take(10))
+        {
+            var rankClass = entry.Rank == 1 ? "gold" : entry.Rank == 2 ? "silver" : entry.Rank == 3 ? "bronze" : "";
+            <div class="ar-lb-row">
+                <div class="ar-lb-rank @rankClass">@entry.Rank</div>
+                <div class="ar-lb-name">@entry.DisplayName <span style="color:rgba(255,255,255,0.3);font-size:0.75rem;">· @entry.Email</span></div>
+                <div class="ar-lb-points">@entry.Points pts</div>
+            </div>
+        }
+    }
+</div>
+
+@* ── ALL REFERRALS ── *@
+<h2 class="ar-section-title"><i class="bi bi-list-ul"></i> All Referrals</h2>
+
+@if (!Model.Any())
+{
+    <div class="ar-empty" style="background:#0b0b0b;border-radius:14px;border:1px solid rgba(255,215,0,0.08);">
+        No referrals yet.
+    </div>
+}
+else
+{
+    <div class="ar-table-wrap">
+        <table class="ar-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Referrer</th>
+                    <th>Referred Artist</th>
+                    <th>Code Used</th>
+                    <th>Status</th>
+                    <th>Points</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model)
+                {
+                    var referrerName = !string.IsNullOrEmpty(r.Referrer?.FirstName)
+                    ? $"{r.Referrer.FirstName} {r.Referrer.LastName}".Trim()
+                    : r.Referrer?.Email ?? "—";
+
+                    var referredName = !string.IsNullOrEmpty(r.ReferredUser?.FirstName)
+                    ? $"{r.ReferredUser.FirstName} {r.ReferredUser.LastName}".Trim()
+                    : r.ReferredUser?.Email ?? "—";
+
+                    string badgeClass = r.Status switch
+                    {
+                        BeautyArtists.Models.ReferralStatus.Qualified => "ar-badge-qualified",
+                        BeautyArtists.Models.ReferralStatus.Expired => "ar-badge-expired",
+                        _ => "ar-badge-pending"
+                    };
+
+                    <tr>
+                        <td style="white-space:nowrap;">@r.CreatedAt.ToString("dd MMM yyyy")</td>
+                        <td>@referrerName</td>
+                        <td>@referredName</td>
+                        <td><code style="color:#FFD700;background:rgba(255,215,0,0.08);padding:2px 8px;border-radius:4px;">@r.ReferralCodeUsed</code></td>
+                        <td><span class="ar-badge @badgeClass">@r.Status</span></td>
+                        <td style="font-weight:800;color:@(r.Status == BeautyArtists.Models.ReferralStatus.Qualified ? "#00c853" : "rgba(255,255,255,0.3)")">
+                            @(r.Status == BeautyArtists.Models.ReferralStatus.Qualified ? $"+{r.PointsAwarded}" : "—")
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@* ── MANUAL RECORD BUTTON ── *@
+<div style="margin: 32px 0;">
+    <form asp-action="RecordLastWeekWinners" method="post" style="margin:0;">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="ar-badge ar-badge-pending"
+                style="padding: 10px 22px; font-size: 0.75rem; cursor: pointer; border: 1px solid rgba(255,165,0,0.4);"
+                onclick="return confirm('Record last week''s winners now? This will create permanent winner entries for the previous week.');">
+            <i class="bi bi-trophy-fill"></i> Record Last Week's Winners
+        </button>
+    </form>
+</div>
+
+@* ── WEEKLY WINNERS ── *@
+<h2 class="ar-section-title"><i class="bi bi-award-fill"></i> Weekly Winners</h2>
+
+@if (!winners.Any())
+{
+    <div class="ar-empty" style="background:#0b0b0b;border-radius:14px;border:1px solid rgba(255,215,0,0.08);">
+        No winners recorded yet. They'll appear here automatically every Monday.
+    </div>
+}
+else
+{
+    <div class="ar-table-wrap">
+        <table class="ar-table">
+            <thead>
+                <tr>
+                    <th>Week</th>
+                    <th>Rank</th>
+                    <th>Winner</th>
+                    <th>Points</th>
+                    <th>Prize</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var w in winners)
+                {
+                    var winnerName = !string.IsNullOrEmpty(w.User?.FirstName)
+                    ? $"{w.User.FirstName} {w.User.LastName}".Trim()
+                    : w.User?.Email ?? "—";
+
+                    var rankClass = w.Rank == 1 ? "gold" : "silver";
+
+                    <tr>
+                        <td style="white-space:nowrap; font-size:0.78rem;">
+                            @w.WeekStartDate.ToString("dd MMM") — @w.WeekEndDate.ToString("dd MMM")
+                        </td>
+                        <td>
+                            <span class="ar-lb-rank @rankClass" style="display:inline-flex;">
+                                @w.Rank
+                            </span>
+                        </td>
+                        <td>
+                            <strong style="color:#fff;">@winnerName</strong>
+                            <br />
+                            <span style="font-size:0.72rem;color:rgba(255,255,255,0.35);">@w.User?.Email</span>
+                        </td>
+                        <td style="font-weight:800;color:#FFD700;">@w.PointsEarned pts</td>
+                        <td style="font-weight:800;color:#00c853;">R @w.PrizeAmount.ToString("N2")</td>
+                        <td>
+                            @if (w.PaidAt != null)
+                            {
+                                <span class="ar-badge ar-badge-qualified">Paid</span>
+                                <br />
+                                <span style="font-size:0.68rem;color:rgba(255,255,255,0.35);display:block;margin-top:4px;">
+                                    @w.PaidAt.Value.ToString("dd MMM yyyy")<br />
+                                    Ref: @w.PaymentReference
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="ar-badge ar-badge-pending">Unpaid</span>
+                            }
+                        </td>
+                        <td>
+                            @if (w.PaidAt == null)
+                            {
+                                <form asp-action="MarkWinnerAsPaid" method="post" style="margin:0;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="winnerId" value="@w.Id" />
+                                    <input type="text" name="paymentReference" placeholder="EFT ref"
+                                           style="background:#111;border:1px solid rgba(255,215,0,0.2);border-radius:6px;color:#fff;padding:5px 10px;font-size:0.72rem;width:100px;" />
+                                    <button type="submit"
+                                            onclick="return confirm('Mark @winnerName as paid R @w.PrizeAmount.ToString("N2")?');"
+                                            style="background:rgba(0,200,83,0.15);color:#00c853;border:1px solid rgba(0,200,83,0.35);border-radius:6px;padding:6px 12px;font-size:0.7rem;font-weight:700;cursor:pointer;white-space:nowrap;">
+                                        <i class="bi bi-check-lg"></i> Mark Paid
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span style="color:rgba(255,255,255,0.25);font-size:0.72rem;">—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

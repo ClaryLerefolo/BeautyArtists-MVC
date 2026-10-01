@@ -59,6 +59,9 @@ builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddHttpClient<IPaystackService, PaystackService>();
 builder.Services.AddScoped<DepositReminderJob>();
 builder.Services.AddScoped<DepositExpiryJob>();
+builder.Services.AddScoped<IReferralService, ReferralService>();
+builder.Services.AddHostedService<BookingCompletionService>();
+builder.Services.AddHostedService<ReferralWeeklyWinnerService>();
 
 // ??? HANGFIRE ???
 builder.Services.AddHangfire(config =>

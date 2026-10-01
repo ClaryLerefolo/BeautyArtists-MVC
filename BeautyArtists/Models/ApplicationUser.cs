@@ -14,7 +14,8 @@ namespace BeautyArtists.Models
         public ICollection<UserService>? UserServices { get; set; }
 
         public ArtistProfile ArtistProfile { get; set; }
-
+        public string? ReferralCode { get; set; }
+        public int ReferralPoints { get; set; } = 0;
 
     }
 }

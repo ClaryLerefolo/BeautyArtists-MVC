@@ -20,6 +20,8 @@ namespace BeautyArtists.Controllers
         private readonly ICommunicationService _commService;
         private readonly INotificationService _notificationService;
         private readonly IPaystackService _paystackService;
+        private readonly IReferralService _referralService;
+
 
 
         // ─── PRICING CONSTANTS ───
@@ -30,14 +32,14 @@ namespace BeautyArtists.Controllers
         private const decimal MIN_PLATFORM_FEE = 8.00m;        // Minimum fee floor
 
         private static readonly TimeZoneInfo SAST = TimeZoneInfo.FindSystemTimeZoneById("South Africa Standard Time");
-        public BookingController(ApplicationDbContext context, UserManager<ApplicationUser> userManager, ICommunicationService commService, INotificationService notificationService, IPaystackService paystackService)
+        public BookingController(ApplicationDbContext context, UserManager<ApplicationUser> userManager, ICommunicationService commService, INotificationService notificationService, IPaystackService paystackService, IReferralService referralService)
         {
             _context = context;
             _userManager = userManager;
             _commService = commService;
             _notificationService = notificationService;
             _paystackService = paystackService;
-
+            _referralService = referralService;
         }
 
         // ─── ✅ FIXED: Check if client is new to THIS SPECIFIC SERVICE ───
@@ -1583,5 +1585,43 @@ namespace BeautyArtists.Controllers
                 // Do not throw – we don't want to break the confirmation flow.
             }
         }
+        // ═══════════════════════════════════════════════════════════
+        // MY REFERRALS — client's referral dashboard
+        // ═══════════════════════════════════════════════════════════
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> MyReferrals()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return Challenge();
+
+            // ─── SELF-HEAL: generate code if missing ───
+            if (string.IsNullOrEmpty(user.ReferralCode))
+            {
+                try
+                {
+                    var newCode = await _referralService.GenerateUniqueCodeAsync(
+                        string.IsNullOrEmpty(user.FirstName) ? "USER" : user.FirstName);
+
+                    user.ReferralCode = newCode;
+                    await _userManager.UpdateAsync(user);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"❌ Failed to auto-generate referral code: {ex.Message}");
+                }
+            }
+
+            var stats = await _referralService.GetUserStatsAsync(user.Id);
+            var referrals = await _referralService.GetUserReferralsAsync(user.Id);
+            var leaderboard = await _referralService.GetCurrentWeekLeaderboardAsync();
+
+            ViewBag.Stats = stats;
+            ViewBag.Referrals = referrals;
+            ViewBag.Leaderboard = leaderboard;
+
+            return View();
+        }
+
     }
 }

@@ -84,7 +84,21 @@ namespace BeautyArtists.Data
         .WithMany(s => s.ArtistProfiles) // <-- Add this to Service model
         .UsingEntity(j => j.ToTable("ArtistServices")); // optional: name the join table
 
+            // Unique referral code per user
+            modelBuilder.Entity<ApplicationUser>()
+                .HasIndex(u => u.ReferralCode)
+                .IsUnique()
+                .HasFilter("[ReferralCode] IS NOT NULL");
 
+            // One referred user = one referral (prevents double-crediting)
+            modelBuilder.Entity<Referral>()
+                .HasIndex(r => r.ReferredUserId)
+                .IsUnique();
+
+            // Prevent double-crediting the same week+rank
+            modelBuilder.Entity<ReferralCampaignWinner>()
+                .HasIndex(w => new { w.WeekStartDate, w.Rank })
+                .IsUnique();
 
 
 
@@ -128,6 +142,8 @@ namespace BeautyArtists.Data
 
         public DbSet<ChatMessage> ChatMessages { get; set; }
         public DbSet<SupportReport> SupportReports { get; set; }
+        public DbSet<Referral> Referrals { get; set; }
+        public DbSet<ReferralCampaignWinner> ReferralCampaignWinners { get; set; }
 
 
 

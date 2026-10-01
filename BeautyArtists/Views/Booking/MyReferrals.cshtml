@@ -1,0 +1,585 @@
+﻿@{
+    ViewData["Title"] = "My Referrals";
+    Layout = "~/Views/Shared/_Layout.cshtml";  @* ← change to _Layout.cshtml for client *@
+
+    var stats = ViewBag.Stats as BeautyArtists.Models.ViewModels.ReferralStats ?? new();
+    var referrals = ViewBag.Referrals as List<BeautyArtists.Models.Referral> ?? new();
+    var leaderboard = ViewBag.Leaderboard as List<BeautyArtists.Models.ViewModels.LeaderboardEntry> ?? new();
+
+    var shareUrl = $"https://rubior.co.za/Identity/Account/RegisterArtist?ref={stats.ReferralCode}";
+    var shareMessage = $"Hey! I'm on RubiOr and thought you should be too. Use my code {stats.ReferralCode} when you sign up: {shareUrl}";
+    var waShare = $"https://wa.me/?text={Uri.EscapeDataString(shareMessage)}";
+}
+
+@section Styles {
+    <style>
+        .rf-eyebrow {
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: rgba(255,215,0,0.35);
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .rf-heading {
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: #FFD700;
+            margin: 0 0 8px;
+        }
+
+        .rf-sub {
+            font-size: 0.85rem;
+            color: rgba(255,255,255,0.4);
+            margin: 0 0 24px;
+        }
+
+        /* ── CODE CARD ── */
+        .rf-code-card {
+            background: linear-gradient(135deg, #0a0000, #150500);
+            border: 1px solid rgba(255,215,0,0.25);
+            border-radius: 18px;
+            padding: 26px 24px;
+            margin-bottom: 24px;
+        }
+
+        .rf-code-label {
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: rgba(255,215,0,0.4);
+            margin-bottom: 8px;
+        }
+
+        .rf-code-value {
+            font-size: 2rem;
+            font-weight: 900;
+            color: #FFD700;
+            letter-spacing: 4px;
+            text-shadow: 0 0 20px rgba(255,215,0,0.3);
+            margin: 0 0 16px;
+            word-break: break-all;
+        }
+
+        .rf-code-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .rf-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            text-decoration: none;
+            cursor: pointer;
+            border: 1px solid;
+            transition: all 0.2s;
+        }
+
+        .rf-btn-copy {
+            background: linear-gradient(135deg,#b30000,#FFD700);
+            color: #000;
+            border-color: #FFD700;
+        }
+
+            .rf-btn-copy:hover {
+                background: linear-gradient(135deg,#FFD700,#b30000);
+                box-shadow: 0 0 20px rgba(255,215,0,0.3);
+            }
+
+        .rf-btn-wa {
+            background: rgba(37,211,102,0.12);
+            color: #25d366;
+            border-color: rgba(37,211,102,0.35);
+        }
+
+            .rf-btn-wa:hover {
+                background: rgba(37,211,102,0.22);
+            }
+
+        .rf-btn-share {
+            background: rgba(255,255,255,0.04);
+            color: rgba(255,255,255,0.6);
+            border-color: rgba(255,255,255,0.12);
+        }
+
+            .rf-btn-share:hover {
+                background: rgba(255,255,255,0.1);
+            }
+
+        .rf-share-url {
+            background: rgba(0,0,0,0.5);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.72rem;
+            color: rgba(255,255,255,0.5);
+            word-break: break-all;
+            margin-top: 12px;
+            font-family: monospace;
+        }
+
+        /* ── STATS ── */
+        .rf-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        @@media (max-width: 720px) {
+            .rf-stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .rf-stat {
+            background: #0b0b0b;
+            border: 1px solid rgba(255,215,0,0.1);
+            border-radius: 14px;
+            padding: 16px 18px;
+        }
+
+        .rf-stat-num {
+            font-size: 1.8rem;
+            font-weight: 900;
+            color: #FFD700;
+            line-height: 1;
+            margin-bottom: 4px;
+        }
+
+        .rf-stat-label {
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.3);
+        }
+
+        .rf-stat.pending .rf-stat-num {
+            color: #ffa500;
+        }
+
+        .rf-stat.qualified .rf-stat-num {
+            color: #00c853;
+        }
+
+        /* ── RANK CARD ── */
+        .rf-rank-card {
+            background: linear-gradient(135deg, rgba(179,0,0,0.15), rgba(255,215,0,0.08));
+            border: 1px solid rgba(255,215,0,0.25);
+            border-radius: 14px;
+            padding: 18px 22px;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .rf-rank-icon {
+            font-size: 2rem;
+        }
+
+        .rf-rank-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .rf-rank-title {
+            font-size: 0.65rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: rgba(255,215,0,0.5);
+            margin: 0 0 4px;
+        }
+
+        .rf-rank-value {
+            font-size: 1.2rem;
+            font-weight: 900;
+            color: #FFD700;
+            margin: 0;
+        }
+
+        .rf-rank-sub {
+            font-size: 0.75rem;
+            color: rgba(255,255,255,0.4);
+            margin: 4px 0 0;
+        }
+
+        /* ── SECTIONS ── */
+        .rf-section {
+            margin-bottom: 32px;
+        }
+
+        .rf-section-title {
+            font-size: 0.75rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+            .rf-section-title i {
+                color: #FFD700;
+            }
+
+        /* ── REFERRAL LIST ── */
+        .rf-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .rf-item {
+            background: #0b0b0b;
+            border: 1px solid rgba(255,215,0,0.1);
+            border-radius: 12px;
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .rf-item-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg,#b30000,#FFD700);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            color: #000;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+        }
+
+        .rf-item-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .rf-item-name {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #fff;
+            margin: 0 0 2px;
+        }
+
+        .rf-item-date {
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.3);
+            margin: 0;
+        }
+
+        .rf-item-badge {
+            font-size: 0.6rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 4px 12px;
+            border-radius: 20px;
+            white-space: nowrap;
+        }
+
+        .rf-badge-pending {
+            background: rgba(255,165,0,0.12);
+            color: #ffa500;
+            border: 1px solid rgba(255,165,0,0.28);
+        }
+
+        .rf-badge-qualified {
+            background: rgba(0,200,83,0.12);
+            color: #00c853;
+            border: 1px solid rgba(0,200,83,0.28);
+        }
+
+        .rf-badge-expired {
+            background: rgba(255,255,255,0.05);
+            color: rgba(255,255,255,0.4);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .rf-item-points {
+            font-size: 0.85rem;
+            font-weight: 900;
+            color: #FFD700;
+            white-space: nowrap;
+        }
+
+        /* ── LEADERBOARD ── */
+        .rf-lb {
+            background: #0b0b0b;
+            border: 1px solid rgba(255,215,0,0.1);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+
+        .rf-lb-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 18px;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            font-size: 0.85rem;
+        }
+
+            .rf-lb-row:last-child {
+                border-bottom: none;
+            }
+
+        .rf-lb-rank {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: 0.75rem;
+            flex-shrink: 0;
+            background: rgba(255,255,255,0.05);
+            color: rgba(255,255,255,0.4);
+        }
+
+            .rf-lb-rank.gold {
+                background: linear-gradient(135deg,#FFD700,#b8860b);
+                color: #000;
+            }
+
+            .rf-lb-rank.silver {
+                background: linear-gradient(135deg,#c0c0c0,#808080);
+                color: #000;
+            }
+
+            .rf-lb-rank.bronze {
+                background: linear-gradient(135deg,#cd7f32,#8b4513);
+                color: #000;
+            }
+
+        .rf-lb-name {
+            flex: 1;
+            color: rgba(255,255,255,0.75);
+            font-weight: 600;
+        }
+
+        .rf-lb-me {
+            color: #FFD700;
+        }
+
+        .rf-lb-points {
+            font-weight: 900;
+            color: #FFD700;
+        }
+
+        .rf-lb-empty {
+            padding: 40px 20px;
+            text-align: center;
+            color: rgba(255,255,255,0.25);
+            font-size: 0.85rem;
+        }
+
+        /* ── EMPTY ── */
+        .rf-empty {
+            padding: 40px 20px;
+            text-align: center;
+            background: #0b0b0b;
+            border-radius: 14px;
+            border: 1px solid rgba(255,215,0,0.08);
+            color: rgba(255,255,255,0.3);
+            font-size: 0.85rem;
+        }
+
+            .rf-empty i {
+                font-size: 2rem;
+                display: block;
+                margin-bottom: 12px;
+                color: rgba(255,215,0,0.15);
+            }
+    </style>
+}
+
+<div class="container-fluid px-4">
+    <span class="rf-eyebrow">Refer &amp; Earn</span>
+    <h1 class="rf-heading">My Referrals</h1>
+    <p class="rf-sub">Refer an artist. Earn 10 points per successful referral. Win cash every week.</p>
+
+    @* ── CODE CARD ── *@
+    @if (!string.IsNullOrEmpty(stats.ReferralCode))
+    {
+        <div class="rf-code-card">
+            <p class="rf-code-label">Your Referral Code</p>
+            <h2 class="rf-code-value" id="refCode">@stats.ReferralCode</h2>
+
+            <div class="rf-code-actions">
+                <button type="button" class="rf-btn rf-btn-copy" onclick="copyCode()">
+                    <i class="bi bi-clipboard-check"></i> Copy Code
+                </button>
+                <a href="@waShare" target="_blank" class="rf-btn rf-btn-wa">
+                    <i class="bi bi-whatsapp"></i> Share on WhatsApp
+                </a>
+                <button type="button" class="rf-btn rf-btn-share" onclick="copyLink()">
+                    <i class="bi bi-link-45deg"></i> Copy Link
+                </button>
+            </div>
+
+            <div class="rf-share-url">@shareUrl</div>
+        </div>
+    }
+    else
+    {
+        <div class="rf-empty">
+            <i class="bi bi-exclamation-triangle"></i>
+            Your referral code hasn't been generated yet. Contact support.
+        </div>
+    }
+
+    @* ── STATS ── *@
+    <div class="rf-stats">
+        <div class="rf-stat">
+            <div class="rf-stat-num">@stats.TotalPoints</div>
+            <div class="rf-stat-label">Total Points</div>
+        </div>
+        <div class="rf-stat">
+            <div class="rf-stat-num">@stats.TotalReferrals</div>
+            <div class="rf-stat-label">Referrals</div>
+        </div>
+        <div class="rf-stat qualified">
+            <div class="rf-stat-num">@stats.QualifiedReferrals</div>
+            <div class="rf-stat-label">Qualified</div>
+        </div>
+        <div class="rf-stat pending">
+            <div class="rf-stat-num">@stats.PendingReferrals</div>
+            <div class="rf-stat-label">Pending</div>
+        </div>
+    </div>
+
+    @* ── THIS WEEK'S RANK ── *@
+    @if (stats.CurrentWeekRank.HasValue)
+    {
+        <div class="rf-rank-card">
+            <div class="rf-rank-icon">@(stats.CurrentWeekRank == 1 ? "🥇" : stats.CurrentWeekRank == 2 ? "🥈" : stats.CurrentWeekRank <= 5 ? "⭐" : "📊")</div>
+            <div class="rf-rank-info">
+                <p class="rf-rank-title">This Week's Ranking</p>
+                <p class="rf-rank-value">#@stats.CurrentWeekRank Place</p>
+                <p class="rf-rank-sub">@stats.CurrentWeekPoints points earned this week</p>
+            </div>
+        </div>
+    }
+
+    @* ── MY REFERRALS ── *@
+    <div class="rf-section">
+        <h2 class="rf-section-title"><i class="bi bi-people-fill"></i> My Referrals (@referrals.Count)</h2>
+
+        @if (!referrals.Any())
+        {
+            <div class="rf-empty">
+                <i class="bi bi-person-plus"></i>
+                You haven't referred anyone yet. Share your code to get started.
+            </div>
+        }
+        else
+        {
+            <div class="rf-list">
+                @foreach (var r in referrals)
+                {
+                    var initial = !string.IsNullOrEmpty(r.ReferredUser?.FirstName)
+                    ? r.ReferredUser.FirstName.Substring(0, 1).ToUpper()
+                    : "?";
+
+                    var referredName = !string.IsNullOrEmpty(r.ReferredUser?.FirstName)
+                    ? $"{r.ReferredUser.FirstName} {r.ReferredUser.LastName}".Trim()
+                    : r.ReferredUser?.Email ?? "Unknown Artist";
+
+                    string badgeClass = r.Status switch
+                    {
+                        BeautyArtists.Models.ReferralStatus.Qualified => "rf-badge-qualified",
+                        BeautyArtists.Models.ReferralStatus.Expired => "rf-badge-expired",
+                        _ => "rf-badge-pending"
+                    };
+
+                    <div class="rf-item">
+                        <div class="rf-item-avatar">@initial</div>
+                        <div class="rf-item-info">
+                            <p class="rf-item-name">@referredName</p>
+                            <p class="rf-item-date">Referred @r.CreatedAt.ToString("dd MMM yyyy")</p>
+                        </div>
+                        <span class="rf-item-badge @badgeClass">@r.Status</span>
+                        @if (r.Status == BeautyArtists.Models.ReferralStatus.Qualified)
+                        {
+                            <span class="rf-item-points">+@r.PointsAwarded</span>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @* ── LEADERBOARD ── *@
+    <div class="rf-section">
+        <h2 class="rf-section-title"><i class="bi bi-trophy-fill"></i> This Week's Leaderboard</h2>
+
+        <div class="rf-lb">
+            @if (!leaderboard.Any())
+            {
+                <div class="rf-lb-empty">
+                    No referrals yet this week. Be the first on the board!
+                </div>
+            }
+            else
+            {
+                @foreach (var entry in leaderboard.Take(10))
+                {
+                    var rankClass = entry.Rank == 1 ? "gold" : entry.Rank == 2 ? "silver" : entry.Rank == 3 ? "bronze" : "";
+                    var isMe = false; // can't easily compare without passing user id
+                                      <div class="rf-lb-row">
+                                          <div class="rf-lb-rank @rankClass">@entry.Rank</div>
+                                          <div class="rf-lb-name">@entry.DisplayName</div>
+                                          <div class="rf-lb-points">@entry.Points pts</div>
+                                      </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function copyCode() {
+            const code = document.getElementById('refCode')?.textContent?.trim();
+            if (!code) return;
+            navigator.clipboard.writeText(code).then(() => {
+                const btn = event.currentTarget;
+                const original = btn.innerHTML;
+                btn.innerHTML = '<i class="bi bi-check2"></i> Copied!';
+                setTimeout(() => { btn.innerHTML = original; }, 1800);
+            });
+        }
+
+        function copyLink() {
+            const link = '@shareUrl';
+            navigator.clipboard.writeText(link).then(() => {
+                const btn = event.currentTarget;
+                const original = btn.innerHTML;
+                btn.innerHTML = '<i class="bi bi-check2"></i> Copied!';
+                setTimeout(() => { btn.innerHTML = original; }, 1800);
+            });
+        }
+    </script>
+}
