@@ -490,9 +490,9 @@
         }
 
         /* ══════════════════════════════════════════════
-                       MOBILE RESPONSIVE  (<= 768px)
-                       Table turns into stacked cards
-                       ══════════════════════════════════════════════ */
+                               MOBILE RESPONSIVE  (<= 768px)
+                               Table turns into stacked cards
+                               ══════════════════════════════════════════════ */
         @@media (max-width: 768px) {
             .mu-heading {
                 font-size: 1.25rem;
@@ -758,6 +758,7 @@
                     <th>Full Name</th>
                     <th>Email</th>
                     <th>Role</th>
+                    <th>Joined</th>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -780,6 +781,9 @@
                             {
                                 <span class="mu-role mu-role-client"><i class="bi bi-person-fill"></i> Client</span>
                             }
+                        </td>
+                        <td data-label="Joined" style="font-size: 0.8rem; color: rgba(255,255,255,0.5); white-space: nowrap;">
+                            @(user.CreatedAt.HasValue? user.CreatedAt.Value.ToString("dd MMM yyyy") : "N/A")
                         </td>
                         <td data-label="Actions">
                             <div class="mu-actions-wrap">

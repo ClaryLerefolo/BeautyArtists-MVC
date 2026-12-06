@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
+using System;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Threading.Tasks;
@@ -62,7 +63,8 @@ namespace BeautyArtists.Areas.Identity.Pages.Account
                     UserName = Input.Email,
                     Email = Input.Email,
                     FirstName = Input.FirstName,
-                    LastName = Input.LastName
+                    LastName = Input.LastName,
+                    CreatedAt = DateTime.UtcNow // ADDED THIS LINE
                 };
 
                 var result = await _userManager.CreateAsync(user, Input.Password);
@@ -102,8 +104,8 @@ namespace BeautyArtists.Areas.Identity.Pages.Account
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"? Email send failed for {Input.Email}: {ex.Message}");
-                        Console.WriteLine($"?? Confirmation link: {callbackUrl}");
+                        Console.WriteLine($"Email send failed for {Input.Email}: {ex.Message}");
+                        Console.WriteLine($"Confirmation link: {callbackUrl}");
                     }
 
                     return RedirectToPage("RegisterConfirmation", new { email = Input.Email });
