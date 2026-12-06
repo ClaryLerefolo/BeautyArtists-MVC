@@ -9,6 +9,8 @@ namespace BeautyArtists.Models
       
         public string FirstName { get; set; } = string.Empty;//To STore User's Full Name\
         public string LastName { get; set; } = string.Empty;
+        public DateTime? CreatedAt { get; set; } = DateTime.UtcNow;
+
         public string FullName  => $"{FirstName} {LastName}";
         public string? Role { get; set; } = string.Empty; //To store role chosen during registration (Client or Artist)
         public ICollection<UserService>? UserServices { get; set; }

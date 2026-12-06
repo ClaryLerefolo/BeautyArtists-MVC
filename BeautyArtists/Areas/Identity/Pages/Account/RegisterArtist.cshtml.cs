@@ -63,13 +63,13 @@ namespace BeautyArtists.Areas.Identity.Pages.Account
             [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
             public string ConfirmPassword { get; set; }
 
-            // ??? ? POLICY AGREEMENT ???
+            // POLICY AGREEMENT
             public bool HasAgreedToPolicy { get; set; }
         }
 
         public async Task<IActionResult> OnPostAsync()
         {
-            // ??? ? CHECK POLICY AGREEMENT ???
+            // CHECK POLICY AGREEMENT
             if (!Input.HasAgreedToPolicy)
             {
                 ModelState.AddModelError(string.Empty, "You must agree to the Cancellation & Rescheduling Policy before registering.");
@@ -83,7 +83,8 @@ namespace BeautyArtists.Areas.Identity.Pages.Account
                     UserName = Input.Email,
                     Email = Input.Email,
                     FirstName = Input.FirstName,
-                    LastName = Input.LastName
+                    LastName = Input.LastName,
+                    CreatedAt = DateTime.UtcNow // ADDED THIS LINE
                 };
 
                 var result = await _userManager.CreateAsync(user, Input.Password);
@@ -104,23 +105,21 @@ namespace BeautyArtists.Areas.Identity.Pages.Account
                         return Page();
                     }
 
-                    // ???????????????????????????????????????????????????????????
                     // REFERRAL SYSTEM
                     // 1. Generate this artist's own referral code
                     // 2. If they entered someone's code, credit that referrer
-                    // ???????????????????????????????????????????????????????????
                     try
                     {
-                        // ??? 1. Generate + save this user's own code ???
+                        // Step 1. Generate + save this user's own code
                         var newCode = await _referralService.GenerateUniqueCodeAsync(
                             string.IsNullOrEmpty(user.FirstName) ? "USER" : user.FirstName);
 
                         user.ReferralCode = newCode;
                         await _userManager.UpdateAsync(user);
 
-                        Console.WriteLine($"? Referral code generated for {user.Email}: {newCode}");
+                        Console.WriteLine($"Referral code generated for {user.Email}: {newCode}");
 
-                        // ??? 2. Did they enter someone's code on signup? ???
+                        // Step 2. Did they enter someone's code on signup?
                         if (!string.IsNullOrWhiteSpace(Input.ReferralCode))
                         {
                             var validation = await _referralService.ValidateCodeAsync(
@@ -133,24 +132,22 @@ namespace BeautyArtists.Areas.Identity.Pages.Account
                                     user.Id,
                                     Input.ReferralCode);
 
-                                Console.WriteLine($"? Referral recorded: {user.Email} was referred by {validation.ReferrerName} ({validation.ReferrerUserId})");
+                                Console.WriteLine($"Referral recorded: {user.Email} was referred by {validation.ReferrerName} ({validation.ReferrerUserId})");
                             }
                             else
                             {
                                 // Invalid code — don't block registration
-                                Console.WriteLine($"?? Referral code '{Input.ReferralCode}' rejected for {user.Email}: {validation.Message}");
+                                Console.WriteLine($"Referral code '{Input.ReferralCode}' rejected for {user.Email}: {validation.Message}");
                             }
                         }
                     }
                     catch (Exception ex)
                     {
                         // Never let referral failure crash registration
-                        Console.WriteLine($"? Referral setup failed for {user.Email}: {ex.Message}");
+                        Console.WriteLine($"Referral setup failed for {user.Email}: {ex.Message}");
                     }
 
-                    // ???????????????????????????????????????????????????????????
                     // EMAIL CONFIRMATION
-                    // ???????????????????????????????????????????????????????????
                     var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
                     code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
 
@@ -168,8 +165,8 @@ namespace BeautyArtists.Areas.Identity.Pages.Account
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"? Email send failed for {Input.Email}: {ex.Message}");
-                        Console.WriteLine($"?? Confirmation link: {callbackUrl}");
+                        Console.WriteLine($"Email send failed for {Input.Email}: {ex.Message}");
+                        Console.WriteLine($"Confirmation link: {callbackUrl}");
                     }
 
                     return RedirectToPage("RegisterConfirmation", new { email = Input.Email });

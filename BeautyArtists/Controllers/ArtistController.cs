@@ -12,9 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Mail;
 using System.Security.Claims;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Processing;
-using SixLabors.ImageSharp.Formats.Jpeg;
+using SkiaSharp;
 using static BeautyArtists.Models.Booking;
 
 namespace BeautyArtists.Controllers
@@ -523,35 +521,72 @@ namespace BeautyArtists.Controllers
         private async Task<string> SaveServiceImageAsync(IFormFile imageFile)
         {
             var uploadDir = Path.Combine(_env.WebRootPath, "uploads", "services");
-
-            if (!Directory.Exists(uploadDir))
-            {
-                Directory.CreateDirectory(uploadDir);
-            }
+            Directory.CreateDirectory(uploadDir);
 
             var fileName = $"{Guid.NewGuid():N}.jpg";
             var filePath = Path.Combine(uploadDir, fileName);
 
             using var inputStream = imageFile.OpenReadStream();
+            using var codec = SKCodec.Create(inputStream)
+                ?? throw new InvalidDataException("The uploaded file is not a supported image format.");
+            using var sourceImage = SKBitmap.Decode(codec)
+                ?? throw new InvalidDataException("The uploaded image could not be decoded.");
+            using var orientedImage = ApplyExifOrientation(sourceImage, codec.EncodedOrigin);
 
-            using var image = await Image.LoadAsync(inputStream);
+            var scale = Math.Min(1f, 1200f / Math.Max(orientedImage.Width, orientedImage.Height));
+            var width = Math.Max(1, (int)Math.Round(orientedImage.Width * scale));
+            var height = Math.Max(1, (int)Math.Round(orientedImage.Height * scale));
 
-            image.Mutate(x => x.AutoOrient());
-
-            image.Mutate(x => x.Resize(new ResizeOptions
+            using var resizedImage = new SKBitmap(width, height);
+            using (var canvas = new SKCanvas(resizedImage))
             {
-                Mode = ResizeMode.Max,
-                Size = new Size(1200, 1200)
-            }));
+                canvas.Clear(SKColors.White);
+                canvas.DrawBitmap(
+                    orientedImage,
+                    new SKRect(0, 0, width, height),
+                    new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+            }
 
-            var encoder = new JpegEncoder
-            {
-                Quality = 80
-            };
-
-            await image.SaveAsJpegAsync(filePath, encoder);
+            using var jpegData = resizedImage.Encode(SKEncodedImageFormat.Jpeg, 80)
+                ?? throw new InvalidOperationException("The uploaded image could not be encoded as JPEG.");
+            await using var outputStream = new FileStream(
+                filePath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 81920,
+                useAsync: true);
+            await outputStream.WriteAsync(jpegData.ToArray());
 
             return "/uploads/services/" + fileName;
+        }
+
+        private static SKBitmap ApplyExifOrientation(SKBitmap sourceImage, SKEncodedOrigin origin)
+        {
+            var swapsDimensions = origin is SKEncodedOrigin.LeftTop
+                or SKEncodedOrigin.RightTop
+                or SKEncodedOrigin.RightBottom
+                or SKEncodedOrigin.LeftBottom;
+            var orientedImage = new SKBitmap(
+                swapsDimensions ? sourceImage.Height : sourceImage.Width,
+                swapsDimensions ? sourceImage.Width : sourceImage.Height);
+
+            var matrix = origin switch
+            {
+                SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, sourceImage.Width, 0, 1, 0, 0, 0, 1),
+                SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, sourceImage.Width, 0, -1, sourceImage.Height, 0, 0, 1),
+                SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, sourceImage.Height, 0, 0, 1),
+                SKEncodedOrigin.LeftTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),
+                SKEncodedOrigin.RightTop => new SKMatrix(0, -1, sourceImage.Height, 1, 0, 0, 0, 0, 1),
+                SKEncodedOrigin.RightBottom => new SKMatrix(0, -1, sourceImage.Height, -1, 0, sourceImage.Width, 0, 0, 1),
+                SKEncodedOrigin.LeftBottom => new SKMatrix(0, 1, 0, -1, 0, sourceImage.Width, 0, 0, 1),
+                _ => SKMatrix.Identity
+            };
+
+            using var canvas = new SKCanvas(orientedImage);
+            canvas.SetMatrix(matrix);
+            canvas.DrawBitmap(sourceImage, 0, 0, new SKSamplingOptions(SKFilterMode.Linear));
+            return orientedImage;
         }
         private async Task LogActivity(string artistId, string message)
         {

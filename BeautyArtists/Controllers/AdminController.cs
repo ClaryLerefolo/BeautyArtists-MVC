@@ -174,7 +174,8 @@ namespace BeautyArtists.Controllers
                     Email = user.Email,
                     Role = userRole,
                     IsDeactivated = isDeactivated,
-                    IsEmailConfirmed = user.EmailConfirmed
+                    IsEmailConfirmed = user.EmailConfirmed,
+                    CreatedAt = user.CreatedAt
                 });
             }
             var allServices = await _context.Services.ToListAsync();
